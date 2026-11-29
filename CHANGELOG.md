@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [0.4.0rc8] - 2026-11-29
+
 ### Added
 
 - On SteamOS with EmuDeck, `warpzone provision device` makes Eden and Ryujinx load the updates and DLC that `warpzone inbox` files in the library's `extras/switch` folder, without installing them. It adds `~/Emulation/extras/switch` to Eden's list of external content folders (`Paths\external_content_dirs` in `~/.config/eden/qt-config.ini`) and to Ryujinx's `autoload_dirs` (in `~/.config/Ryujinx/Config.json`), a new `[switch_content.eden]` and `[switch_content.ryujinx]` in the profile. Both emulators scan the subfolders, so `updates/<Title>` and `dlc/<Title>` need nothing more. Only the new entry is added: every other entry and every other byte of the file stays, the old file is backed up first, nothing is written while the emulator runs, and a file that does not exist is never created (start the emulator once, then provision again). The console still has to receive the files, so whitelist `!/extras/switch/updates` and `!/extras/switch/dlc`. Ryujinx only loads `.nsp` files, for a game already in its list. `warpzone doctor` reports `Eden update and DLC folder` and `Ryujinx update and DLC folder`. See [Switch updates and DLC](https://dagonco.github.io/warpzone/guides/emudeck/#switch-updates-and-dlc).
@@ -452,7 +454,8 @@ First public release. warpzone keeps one game library on a home server and deliv
 - `warpzone doctor` checks the tools, config, Syncthing, DATs and hub folder of a machine and prints the fix for each problem.
 - `warpzone status`, `check` and `render-ignores` to inspect folder state, validate the config and preview a device's ignore lines. `provision` supports `--dry-run`.
 
-[Unreleased]: https://github.com/dagonco/warpzone/compare/v0.4.0rc7...HEAD
+[Unreleased]: https://github.com/dagonco/warpzone/compare/v0.4.0rc8...HEAD
+[0.4.0rc8]: https://github.com/dagonco/warpzone/compare/v0.4.0rc7...v0.4.0rc8
 [0.4.0rc7]: https://github.com/dagonco/warpzone/compare/v0.4.0rc6...v0.4.0rc7
 [0.4.0rc6]: https://github.com/dagonco/warpzone/compare/v0.4.0rc5...v0.4.0rc6
 [0.4.0rc5]: https://github.com/dagonco/warpzone/compare/v0.4.0rc4...v0.4.0rc5
