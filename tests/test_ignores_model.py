@@ -58,7 +58,7 @@ class ModelTests(unittest.TestCase):
         self.assertIn("wz-media", specs)
         self.assertIn("wz-esde", specs)
         self.assertNotIn("wz-songs", specs)
-        self.assertEqual(sum(1 for i in specs if i.startswith("wz-save-")), 35)
+        self.assertEqual(sum(1 for i in specs if i.startswith("wz-save-")), 36)
         self.assertIn("wz-save-ryujinx-user", specs)
 
     def yarg_cfg(self, *folders: str):
@@ -224,6 +224,7 @@ class ModelTests(unittest.TestCase):
                 "/bios/eden/firmware",
                 "/bios/azahar",
                 "/bios/cemu",
+                "/bios/shadps4",
                 "#include patterns-common.stignore",
             ),
         )
@@ -249,6 +250,7 @@ class ModelTests(unittest.TestCase):
                 "wz-bios-cemu-keys",
                 "wz-bios-eden-firmware",
                 "wz-bios-eden-keys",
+                "wz-bios-shadps4-keys",
             ],
         )
         cemu = specs["wz-bios-cemu-keys"]
@@ -265,6 +267,10 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(specs["wz-bios-azahar-keys"].ignores[-2:], ("!/aes_keys.txt", "*"))
         self.assertEqual(specs["wz-bios-eden-keys"].create_when, "~/.local/share/eden")
         self.assertEqual(cemu.create_when, "~/.config/Cemu")
+        shadps4 = specs["wz-bios-shadps4-keys"]
+        self.assertEqual(shadps4.path, "~/.local/share/shadPS4")
+        self.assertEqual(shadps4.ignores[-2:], ("!/keys.json", "*"))
+        self.assertEqual(shadps4.create_when, "~/Emulation/storage/shadps4")
 
     def test_bios_placements_on_the_hub(self) -> None:
         specs = self.by_id(hub_specs(self.bios_cfg(), self.profiles))

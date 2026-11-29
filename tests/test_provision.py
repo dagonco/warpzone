@@ -733,7 +733,7 @@ class DeviceTests(DeviceFixture):
             self.assertIn("wz-save-retroarch-saves", local.folders)
             self.assertNotIn("wz-save-dolphin-gc", local.folders)
             self.assertNotIn("wz-songs", local.folders)
-            self.assertEqual(sum("skipped" in w for w in rep.warnings), 34)
+            self.assertEqual(sum("skipped" in w for w in rep.warnings), 35)
 
     def bios_device(self, local, hub, **kwargs):
         self.hub_with_whitelists(hub)
@@ -747,7 +747,7 @@ class DeviceTests(DeviceFixture):
             self.assertIn("wz-library", local.folders)
             self.assertFalse([f for f in local.folders if f.startswith("wz-bios-")])
             skipped = [w for w in rep.warnings if "skipped" in w]
-            self.assertEqual(len(skipped), 4)
+            self.assertEqual(len(skipped), 5)
             self.assertFalse((self.home / ".local").exists())  # nothing was created
 
     def test_placement_lands_in_the_emulators_real_directory(self) -> None:

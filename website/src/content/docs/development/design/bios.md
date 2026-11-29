@@ -37,7 +37,7 @@ has an unexpected hash. The contract:
   its own folder). Xbox, PS3 and Wii U are judged by the `xbox`, `ps3` and `wiiu`
   ROM folders; `mlc01/` (Cemu saves and installed titles) does not count as games.
 - **Reading files.** The `bios/` folder is walked once, never following
-  symlinks, and `skip_dirs` (`eden`, `azahar`: console keys and firmware) are
+  symlinks, and `skip_dirs` (`eden`, `azahar`, `shadps4`: console keys and firmware) are
   neither listed nor opened. A file is hashed, in chunks, only when its size
   equals the expected one. Zips are read through their central directory.
 - **Local overrides.** `bios.toml` next to the private config (or

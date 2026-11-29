@@ -58,7 +58,7 @@ ignore = ["!/keys.txt", "*"]
 Save entries (what each emulator keeps, all real directories): RetroArch saves
 and states; Dolphin GC, Wii and states; DuckStation, PCSX2, melonDS, MAME, RMG
 (saves and states); PPSSPP (saves and states); RPCS3 (savedata and trophy);
-Vita3K; ScummVM; PrimeHack (GC, Wii, states); Eden (`nand/user/save`, plus the
+Vita3K (savedata and trophy); ScummVM; PrimeHack (GC, Wii, states); Eden (`nand/user/save`, plus the
 user profiles in `nand/system/save/8000000000000010`); Ryujinx (`bis/user`
 restricted to `save` and `saveMeta`, plus the profiles in `bis/system/save`);
 Azahar (sdmc, states); shadPS4 (`home/1000/savedata`, the first user); Cemu (`mlc01/usr/save`); Xenia (Proton:
@@ -135,9 +135,26 @@ Shipped placements:
 | `wz-bios-eden-firmware` | `bios/eden/firmware` | `~/Emulation/storage/eden/nand/system/Contents/registered` (`verify`) | everything in the folder |
 | `wz-bios-azahar-keys` | `bios/azahar` | `~/.local/share/azahar-emu/sysdata` | `aes_keys.txt` |
 | `wz-bios-cemu-keys` | `bios/cemu` | `~/.local/share/Cemu` (`create_when` `~/.config/Cemu`) | `keys.txt` |
+| `wz-bios-shadps4-keys` | `bios/shadps4` | `~/.local/share/shadPS4` (`create_when` `~/Emulation/storage/shadps4`) | `keys.json` |
 
 Keys travel in exactly these files and nowhere else; their content is never
-printed. Eden firmware is uncertain: EmuDeck's `bios/eden/firmware` symlink
+printed. warpzone ships no key: the user puts each file in its hub folder.
+
+**shadPS4's trophy key.** shadPS4 reads the PS4 trophy key from `keys.json` in its user folder,
+`{"TrophyKeySet": {"ReleaseTrophyKey": "<32 hex>"}}` (`KeyManager::LoadFromFile` in
+`src/common/key_manager.cpp`), and without it trophies are lost with no error. At start it
+writes the file itself in two cases: when it is missing (a template with an empty key), and
+when the key is empty and the old `config.toml` has a `[Keys] TrophyKey` (it migrates it).
+It never rewrites a file that holds a key. The placement folder is receive-only, so if
+shadPS4 starts before the hub's file arrives and writes its template, Syncthing keeps that
+file and reports one local change instead of replacing it (the same as Cemu's template
+`keys.txt`). That is why the target is created from EmuDeck's `~/Emulation/storage/shadps4`,
+which EmuDeck makes together with shadPS4's user folder, so `provision device` places the
+folder before shadPS4 first runs. If it ran first anyway, delete the local `keys.json` (or
+revert local changes in the folder) and the hub's copy arrives. The hub folder is
+`bios/shadps4`, the one EmuDeck's `sys_modules` link also sits in on a device; the library
+already ignored `bios/shadps4` (see above), so it never reaches `~/Emulation/bios` and the
+placement adds no new exclusion on the device. Eden firmware is uncertain: EmuDeck's `bios/eden/firmware` symlink
 points at `~/.local/share/eden/nand/system/Contents/registered`, but the same
 script sets Eden's `nand_directory` to `~/Emulation/storage/eden/nand`, so the
 symlink is probably dangling and the second path is where Eden reads firmware.

@@ -58,7 +58,7 @@
 #     zip        instead of files: a zip under base, with a [<system>.item.members] table
 #                of member name = crc32
 #   skip_dirs  folders of bios/ that are never opened or listed (console keys and firmware)
-skip_dirs = ["eden", "azahar"]
+skip_dirs = ["eden", "azahar", "shadps4"]
 
 [xbox]
 title = "Microsoft Xbox"
