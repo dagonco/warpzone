@@ -40,6 +40,8 @@ items: 12 ok, 1 missing, 1 wrong
 | Cemu `bios/cemu/keys.txt` (optional, only for WUD/WUX disc images) | Presence and shape. The content is never printed or hashed. |
 | Xbox | `mcpx_1.0.bin` by md5 and a 1 MiB flash BIOS (`Complex_4627v1.03.bin`, the name EmuDeck's xemu config uses) by name and size. |
 
+shadPS4's trophy key is not checked: put your own `keys.json` in `library/bios/shadps4/` on the hub and a console with the `bios` group receives it in `~/.local/share/shadPS4` ([BIOS placements](/warpzone/guides/emudeck/#bios-placements)). warpzone never ships it.
+
 The PS3 firmware and `keys.txt` are staging copies: RPCS3 installs the firmware once, and Cemu reads its keys from its own folder.
 
 `warpzone bios` also warns when `bios/eden/firmware` holds subfolders or `.zip`/`.7z` archives. Eden reads only loose `.nca` files directly in that folder, so unpack a firmware release there rather than leaving it in a folder or an archive. The warning does not affect the exit code and appears only when every system is checked.

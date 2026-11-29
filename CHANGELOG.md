@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added
+
+- On SteamOS with EmuDeck, shadPS4's trophy key now reaches the consoles from the hub: put your own `keys.json` in `library/bios/shadps4/` and a console that lists `bios` receives it in `~/.local/share/shadPS4` (a new `wz-bios-shadps4-keys` placement, created once EmuDeck has set shadPS4 up, so the key is there before shadPS4 first runs). Without it shadPS4 loses its trophies silently. warpzone ships no key. If shadPS4 started first and wrote its own empty `keys.json`, delete it on the console and the hub's copy arrives. `library/bios/shadps4` is no longer part of the hub's library folder.
+- On SteamOS with EmuDeck, Vita3K's trophies (`ux0/user/00/trophy`) sync like its saves, in `saves/vita3k/trophy` on the hub (a new `wz-save-vita3k-trophy` folder). Run `warpzone provision hub` and then `warpzone provision device <name>` to start it.
+
 ## [0.4.0rc8] - 2026-11-29
 
 ### Added

@@ -8,7 +8,7 @@ A profile says where things live on one kind of device: [`warpzone/data/profiles
 
 ## Saves covered
 
-RetroArch, Dolphin, PrimeHack (GC, Wii, states), DuckStation, PCSX2, melonDS, PPSSPP (saves, states), RPCS3 (savedata, trophy), Vita3K, MAME, RMG, ScummVM, Eden and Ryujinx (including the Switch user profiles, so a save keeps its owner on every console), Azahar, shadPS4, Cemu, Xenia (the Proton build or the native one), Flycast (only `vmu_save_*.bin` and `nvmem` files, never the BIOS next to them) and YARG (settings, scores, profiles, playlists and custom content; never `songcache.bin` or `badsongs.txt`).
+RetroArch, Dolphin, PrimeHack (GC, Wii, states), DuckStation, PCSX2, melonDS, PPSSPP (saves, states), RPCS3 (savedata, trophy), Vita3K (savedata, trophy), MAME, RMG, ScummVM, Eden and Ryujinx (including the Switch user profiles, so a save keeps its owner on every console), Azahar, shadPS4, Cemu, Xenia (the Proton build or the native one), Flycast (only `vmu_save_*.bin` and `nvmem` files, never the BIOS next to them) and YARG (settings, scores, profiles, playlists and custom content; never `songcache.bin` or `badsongs.txt`).
 
 YARG syncs `custom/` in lowercase, as YARG on Linux writes it, and ignores the `*.bak` files it leaves in `profiles/`. If the hub holds the content under `saves/yarg/data/Custom`, rename it to `custom`.
 
@@ -128,7 +128,7 @@ To get Dreamcast saves synced, turn on the core option **Per-Game Visual Memory 
 
 ## Vita3K syncs user 00
 
-The profile syncs `~/Emulation/storage/Vita3K/ux0/user/00/savedata`. A user created in Vita3K's own window can get another id (`01`, for example), and that user's saves are then not synced. Keep the saves under user `00` on every console: use the default user, or delete the other one and keep `00`. If the saves are already under another id, close Vita3K and move `ux0/user/<id>/savedata` to `ux0/user/00/savedata`.
+The profile syncs `~/Emulation/storage/Vita3K/ux0/user/00/savedata` and `~/Emulation/storage/Vita3K/ux0/user/00/trophy` (the trophy definitions and the unlocks; Vita3K needs no key for them). A user created in Vita3K's own window can get another id (`01`, for example), and that user's saves are then not synced. Keep the saves under user `00` on every console: use the default user, or delete the other one and keep `00`. If the saves are already under another id, close Vita3K and move `ux0/user/<id>/savedata` to `ux0/user/00/savedata` (and `trophy` to `trophy` the same way).
 
 `warpzone doctor` reads `user-id:` in `~/.config/Vita3K/config.yml` and warns when it is not `00`.
 
@@ -155,8 +155,11 @@ Keys and firmware reach the emulators through **BIOS placements**, listed in the
 | `library/bios/eden/firmware` | `~/Emulation/storage/eden/nand/system/Contents/registered` (verify on a real device) | the folder |
 | `library/bios/azahar` | `~/.local/share/azahar-emu/sysdata` | `aes_keys.txt` |
 | `library/bios/cemu` | `~/.local/share/Cemu` | `keys.txt` |
+| `library/bios/shadps4` | `~/.local/share/shadPS4` | `keys.json` |
 
 A placement whose emulator is not installed is skipped with a warning, like a save folder. A profile may set `create_when` to create the missing folder when the emulator's data folder exists. Cemu's keys folder is created once `~/.config/Cemu` exists (EmuDeck writes that one, not `~/.local/share/Cemu`), so `keys.txt` arrives before Cemu first runs. Cemu needs it only for encrypted disc images (`.wud`, `.wux`), not for the `.wua` archives `inbox` files.
+
+shadPS4's folder is `~/.local/share/shadPS4`, which already exists once EmuDeck has set shadPS4 up, and only `keys.json` is delivered from it. shadPS4 reads its PS4 trophy key there (`{"TrophyKeySet": {"ReleaseTrophyKey": "<32 hex characters>"}}`) and, without a key, loses trophies without an error. warpzone never ships a key: put your own `keys.json` in `library/bios/shadps4/` on the hub. If shadPS4 started before the file arrived, it wrote its own `keys.json` with an empty key and the folder shows a local change; delete that file on the console and the hub's copy arrives.
 
 Because the keys now live in the emulators' folders, `warpzone bios` on a device no longer sees them in `~/Emulation/bios`. Run it against the hub's `library/` ([Checking BIOS files](/warpzone/setup/bios/)).
 

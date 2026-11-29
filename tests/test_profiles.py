@@ -26,7 +26,7 @@ class ProfileTests(unittest.TestCase):
     def test_shipped_profile_loads(self) -> None:
         profile = load_profile("steamos-emudeck")
         self.assertEqual(profile.paths["library"], "~/Emulation")
-        self.assertEqual(len(profile.saves), 36)
+        self.assertEqual(len(profile.saves), 37)
         ryujinx = profile.saves["ryujinx-user"]
         self.assertEqual((ryujinx.emu, ryujinx.kind), ("ryujinx", "user"))
         self.assertEqual(ryujinx.ignore, ("!/save", "!/saveMeta", "*"))
@@ -41,6 +41,7 @@ class ProfileTests(unittest.TestCase):
             "rpcs3-saves",
             "rpcs3-trophy",
             "vita3k-saves",
+            "vita3k-trophy",
             "mame-saves",
             "mame-states",
             "rmg-saves",
@@ -101,15 +102,18 @@ class ProfileTests(unittest.TestCase):
                 ),
                 "azahar-keys": ("bios/azahar", "~/.local/share/azahar-emu/sysdata"),
                 "cemu-keys": ("bios/cemu", "~/.local/share/Cemu"),
+                "shadps4-keys": ("bios/shadps4", "~/.local/share/shadPS4"),
             },
         )
         self.assertEqual(profile.bios["cemu-keys"].ignore, ("!/keys.txt", "*"))
         self.assertEqual(profile.bios["azahar-keys"].ignore, ("!/aes_keys.txt", "*"))
+        self.assertEqual(profile.bios["shadps4-keys"].ignore, ("!/keys.json", "*"))
         # Keys go nowhere but the exact files.
-        for name in ("keys.txt", "prod.keys", "title.keys", "aes_keys.txt"):
+        for name in ("keys.txt", "prod.keys", "title.keys", "aes_keys.txt", "keys.json"):
             self.assertTrue(any(_whitelisted(p.ignore, name) for p in profile.bios.values()), name)
         self.assertFalse(_whitelisted(profile.bios["eden-keys"].ignore, "keys.txt"))
         self.assertFalse(_whitelisted(profile.bios["cemu-keys"].ignore, "prod.keys"))
+        self.assertFalse(_whitelisted(profile.bios["shadps4-keys"].ignore, "config.json"))
         self.assertTrue(profile.bios["eden-firmware"].verify)
         self.assertFalse(profile.bios["cemu-keys"].verify)
 
@@ -120,7 +124,13 @@ class ProfileTests(unittest.TestCase):
             self.assertIn(f"/bios/{link}", profile.library_ignore)
         # Placement folders are excluded as well, and nothing twice.
         excludes = profile.library_excludes()
-        for hub in ("/bios/eden/keys", "/bios/eden/firmware", "/bios/azahar", "/bios/cemu"):
+        for hub in (
+            "/bios/eden/keys",
+            "/bios/eden/firmware",
+            "/bios/azahar",
+            "/bios/cemu",
+            "/bios/shadps4",
+        ):
             self.assertIn(hub, excludes)
         self.assertEqual(len(excludes), len(set(excludes)))
 

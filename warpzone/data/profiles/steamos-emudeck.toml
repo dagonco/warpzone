@@ -26,7 +26,7 @@ ignore = [
   "/roms/wiiu/mlc01",
   # EmuDeck replaces these folders with symlinks to the emulator's real directories
   # and Syncthing never follows symlinks, so the hub's real folders would clash
-  # with them. (eden/keys, eden/firmware, azahar/keys and cemu are `[bios.*]`.)
+  # with them. (eden/keys, eden/firmware, azahar/keys, cemu and shadps4/keys.json are `[bios.*]`.)
   "/bios/ryujinx/keys",
   "/bios/flycast/bios",
   "/bios/shadps4/sys_modules",
@@ -134,6 +134,8 @@ path = "~/Emulation/storage/rpcs3/dev_hdd0/home/00000001/savedata"
 path = "~/Emulation/storage/rpcs3/dev_hdd0/home/00000001/trophy"
 [saves.vita3k-saves]
 path = "~/Emulation/storage/Vita3K/ux0/user/00/savedata"
+[saves.vita3k-trophy]
+path = "~/Emulation/storage/Vita3K/ux0/user/00/trophy"
 [saves.mame-saves]
 path = "~/Emulation/saves/mame/saves"
 [saves.mame-states]
@@ -211,6 +213,16 @@ hub = "bios/cemu"
 path = "~/.local/share/Cemu"
 ignore = ["!/keys.txt", "*"]
 create_when = "~/.config/Cemu"
+[bios.shadps4-keys]
+hub = "bios/shadps4"
+# shadPS4 reads its trophy key from `keys.json` in its user folder (`key_manager.cpp`). When
+# that file is missing at start it writes one with an empty key, and without a key trophies
+# are lost silently. EmuDeck creates the folder and `~/Emulation/storage/shadps4` when it sets
+# shadPS4 up, so the key arrives before shadPS4 first runs. The library never delivers
+# `bios/shadps4` (see `[library]`); only this placement does.
+path = "~/.local/share/shadPS4"
+ignore = ["!/keys.json", "*"]
+create_when = "~/Emulation/storage/shadps4"
 
 # shadPS4 has no package installer: it runs the extracted games it finds in its install
 # directories. `warpzone inbox` extracts PS4 packages into library/roms/ps4/games, so
