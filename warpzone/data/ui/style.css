@@ -674,6 +674,30 @@ button.notch:disabled { cursor: not-allowed; opacity: .5; }
 .ach.unlocked .astat { color: var(--lime); }
 .ach-more { margin-top: 12px; }
 
+/* ---------- Native trophies ---------- */
+.tgr { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 700 11px/1.3 var(--mono); }
+.tg { --g: var(--mute); display: inline-flex; align-items: center; gap: 5px; color: var(--g); white-space: nowrap; }
+.tg i { width: 9px; height: 9px; background: var(--g); box-shadow: 0 0 5px var(--g); }
+.tg.platinum { --g: #b9e6ff; }
+.tg.gold { --g: var(--amber); }
+.tg.silver { --g: #c9c6e0; }
+.tg.bronze { --g: #d98a4e; }
+.tro-panel .tgr { margin: 0 0 12px; }
+.tro-id { margin-left: auto; color: var(--mute); font-size: 10px; letter-spacing: .06em; }
+.ach.tro.unlocked.platinum .ab { border-color: #b9e6ff; color: #b9e6ff; }
+.ach.tro.unlocked.gold .ab { border-color: var(--amber); color: var(--amber); }
+.tro-games { margin: 0 0 4px; font: 600 12px/1.4 var(--mono); color: var(--dim); }
+.tro-games a { color: var(--c); text-decoration: underline; text-underline-offset: 3px; }
+.tro-list { display: grid; gap: 8px; margin: 0 14px 14px; padding: 0; list-style: none; }
+.tro-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 96px; gap: 12px; align-items: center; padding: 8px; background: #000; border: 2px solid var(--line); }
+.tro-row:hover, .tro-row:focus-visible { border-color: var(--c); }
+.tro-icon { --is: 22px; position: relative; display: grid; place-items: center; width: 56px; height: 56px; overflow: hidden; background: #0b0916; border: 2px solid var(--line2); color: var(--mute); }
+.tro-icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tro-main { display: grid; gap: 4px; min-width: 0; }
+.tro-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tro-title b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 14px/1.3 var(--sans); }
+.tro-count { display: grid; gap: 5px; font: 800 13px/1 var(--mono); text-align: right; }
+
 /* ---------- Dialogs and toasts ---------- */
 dialog.modal {
   width: min(540px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto;
@@ -866,6 +890,9 @@ a.dl-path:hover { color: var(--c); text-decoration: underline; }
   .sechead .n { display: none; }
   .rec { padding: 12px; }
   .rec-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .tro-row { grid-template-columns: 44px minmax(0, 1fr); }
+  .tro-icon { width: 44px; height: 44px; }
+  .tro-count { grid-column: 1 / -1; text-align: left; }
 
   .syshead { padding-top: 10px; gap: 12px; }
   .sh-l { flex-basis: 100%; max-width: none; }

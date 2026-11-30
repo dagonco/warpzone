@@ -116,6 +116,13 @@ path = "~/.local/share/azahar-emu/states"
 [saves.shadps4-saves]
 path = "~/.local/share/shadPS4/home/1000/savedata"
 previous_paths = ["~/.local/share/shadPS4/savedata"]
+# The unlock state of each game, `trophy/<NPCommID>.xml`, which shadPS4 writes when a game with
+# trophies starts and rewrites on each unlock. Only user 1000, like the saves: shadPS4 also
+# creates `home/1001` to `home/1003` with copies of the same files. The trophy list shadPS4
+# builds from the game (`~/.local/share/shadPS4/trophy`) is not synced, it is regenerated at
+# every start with the key from `[bios.shadps4-keys]`.
+[saves.shadps4-trophy]
+path = "~/.local/share/shadPS4/home/1000/trophy"
 [saves.cemu-saves]
 path = "~/Emulation/roms/wiiu/mlc01/usr/save"
 [saves.xenia-content]
@@ -312,6 +319,28 @@ process = ["Vita3K"]
 match = 'PCS[A-I]\d{5}'
 noun = "license"
 create_target = true
+
+# What an emulator keeps outside the library for a game. Once the hub deletes the game on purpose
+# (it is in the record of deleted games), `prune` removes these for it, and never a save folder.
+# RPCS3 compiles each game it runs into its cache and installs the disc's game data (and any update
+# or DLC installed from a .pkg) into dev_hdd0/game, with an empty marker in `＄locks` (its first
+# character is U+FF04, a fullwidth dollar sign, not `$`). The serial comes from RPCS3's own
+# games.yml, `<serial>: <path of the game it ran>`; a serial that a disc the console still holds
+# carries (its PARAM.SFO TITLE_ID, `held_id`) keeps its data. `process` names the AppImage and,
+# through /proc/<pid>/exe, the emulator it runs. See development/design/prune.md, "Emulator data
+# of deleted games".
+[leftovers.rpcs3]
+games = ["roms/ps3/*.iso"]
+index = "~/.config/rpcs3/games.yml"
+index_format = "yaml-flat"
+match = '[A-Z]{4}\d{5}'
+process = ["rpcs3", "rpcs3.AppImage"]
+held_id = "ps3-param-sfo"
+paths = [
+  "~/.cache/rpcs3/cache/{id}",
+  "~/Emulation/storage/rpcs3/dev_hdd0/game/{id}",
+  "~/Emulation/storage/rpcs3/dev_hdd0/game/＄locks/{id}_v*",
+]
 
 # Emulator settings: the files whose keys `warpzone settings` layers across devices.
 # A key is common unless it is listed under `device`. Patterns match the canonical key

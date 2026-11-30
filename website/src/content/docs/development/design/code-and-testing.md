@@ -67,6 +67,7 @@ warpzone/
   provision_timers.py  the artwork, play state, unattended prune and ES-DE settings systemd user timers
   provision_updater.py  the autonomous update: settings file, live updater script, its timer
   prune.py           leftover detection (pure `classify`, with the files the hub deleted on purpose from the record), the unattended guard (pure `guard`) and the state file of its refusal, delete
+  prune_leftovers.py  emulator data of games the hub deleted on purpose: which items (pure `gone`, `ids_for`, `plan`), the emulator's index, listing, measuring and removing them
   notify.py          the webhook POST `prune` and `inbox` share: JSON body, the URL never echoed, `NotifyError`
   bios.py            BIOS manifest, local overrides, pure `judge_*`, disk checks
   whitelist.py       managed whitelists: escape, parse, render, normalize, changes, matcher,
@@ -108,7 +109,7 @@ warpzone/
   settings_layers.py layer files: parse, validate, merge, render (pure) and atomic write
   settings_plan.py   apply plan, capture candidates and pre-selection, audit rows (pure)
   settings_state.py  device state: snapshots, backups, log, lock
-  safefile.py        safe writes: atomic write, stamps, `guarded_edit`, JSON cache
+  safefile.py        safe writes: atomic write, stamps, `guarded_edit`, JSON cache; reads that follow no link
   procs.py           process detection from `/proc` (`running`)
   esde.py            ES-DE startup script, `es_settings.xml` check and edit (pure)
   options_menu.py    the bash scripts of the ArkOS Options menu entries (pure)
@@ -158,6 +159,10 @@ warpzone/
   progress.py        per-device progress states from the hub's completion (pure)
   saves_index.py     saves per game for the library API: exact matching of the hub's `saves/` to games
                      (pure), the listing and its short cache
+  trophies.py        native trophies for the library API: RPCS3's TROPCONF.SFM and TROPUSR.DAT, the
+                     disc link and the answers (pure)
+  trophies_store.py  the trophy folders below the hub's `saves/` read on request with their cache, the
+                     icons, the NPCommIDs of each PS3 disc
   serve.py           `warpzone serve`: http.server, sessions, the write lock, caches, background runs
   trash.py           deleting a game from the library UI as pure decisions: the plan and its refusals, the manifest and cleanups encodings, what a restore moves, which cleanup is ready (see library-ui.md)
   trash_record.py    the record of deleted games the hub delivers to the consoles: its JSON format, validation, what a write compacts and the index of what is recorded (pure; see library-ui.md)

@@ -178,7 +178,9 @@ class Device:
     def __init__(self, test: unittest.TestCase) -> None:
         tmp = tempfile.TemporaryDirectory()
         test.addCleanup(tmp.cleanup)
-        self.home = Path(tmp.name)
+        # Resolved: a temporary folder can be reached through a link (macOS), which the removal
+        # of emulator data refuses.
+        self.home = Path(tmp.name).resolve()
         self.root = self.home / "Emulation"
         (self.root / ".stfolder").mkdir(parents=True)
         self.fake = FakeSyncthing(DECK_ID)

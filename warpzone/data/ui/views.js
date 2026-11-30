@@ -340,7 +340,7 @@
     }
 
     function paintRecords() {
-      const blocks = [S.ra ? raRecords(S.ra) : null, S.ra ? raSystems(S.ra) : null, playRecords()].filter(Boolean);
+      const blocks = [S.ra ? raRecords(S.ra) : null, S.ra ? raSystems(S.ra) : null, S.trophies ? trophyRecords(S.trophies) : null, playRecords()].filter(Boolean);
       recordsSec.hidden = !blocks.length;
       recordsHost.replaceChildren(...blocks);
     }
@@ -1238,6 +1238,199 @@
         wall));
   }
 
+  // ----- native trophies (PS3 through RPCS3) -------------------------------------------------
+
+  const GRADES = ['platinum', 'gold', 'silver', 'bronze'];
+  const GRADE_LABEL = { platinum: 'Platinum', gold: 'Gold', silver: 'Silver', bronze: 'Bronze' };
+  const trophySetHref = (s) => `#/trophies/${encodeURIComponent(s.system)}/${encodeURIComponent(s.npcommid)}`;
+
+  // The earned and total trophies of each grade a set has, as small coloured chips.
+  function gradeChips(grades) {
+    const g = grades || {};
+    return h('span', { class: 'tgr' }, GRADES.filter((k) => g[k] && g[k].total > 0).map((k) => h('span', {
+      class: 'tg ' + k, title: `${GRADE_LABEL[k]}: ${fmt(g[k].earned)} of ${fmt(g[k].total)} earned`,
+    }, h('i', { 'aria-hidden': 'true' }), `${fmt(g[k].earned)}/${fmt(g[k].total)}`)));
+  }
+
+  // An icon the hub serves from the synced trophy folder; without it (a 404) the tile keeps its glyph.
+  function trophyImage(src) {
+    const img = h('img', { src, alt: '', loading: 'lazy', decoding: 'async' });
+    img.addEventListener('error', () => img.remove());
+    return img;
+  }
+
+  // One trophy of a set. A hidden trophy not earned yet has no name, detail or icon.
+  function trophyTile(set, t) {
+    const state = t.unlocked ? 'unlocked' : 'locked';
+    const secret = t.hidden && !t.unlocked;
+    const badge = h('span', { class: 'ab' }, icon('trophy'), secret ? null : trophyImage(api.trophyIconUrl(set.system, set.npcommid, t.id)));
+    const status = t.unlocked ? `Earned${t.time ? ' ' + formatDay(t.time) : ''}` : 'Locked';
+    return h('li', { class: `ach tro ${state} ${t.grade || ''}`, title: t.detail || null },
+      badge,
+      h('div', { class: 'ai' },
+        h('b', { class: 'at' }, secret ? 'Hidden trophy' : t.name || 'Trophy'),
+        secret ? h('span', { class: 'ad' }, 'Its name shows once it is earned.') : t.detail ? h('span', { class: 'ad' }, t.detail) : null,
+        h('span', { class: 'am' },
+          t.grade ? h('span', { class: 'tg ' + t.grade }, h('i', { 'aria-hidden': 'true' }), GRADE_LABEL[t.grade]) : null,
+          t.hidden ? h('span', { class: 'aty' }, 'hidden') : null),
+        h('span', { class: 'astat', title: t.time ? formatMoment(t.time) : null }, status)));
+  }
+
+  // The trophies of one set: the progress bar, the chips per grade and the wall. The filter and
+  // how many are shown live in `st`, which the page keeps between repaints.
+  function trophiesPanel(set, st, repaint, heading) {
+    const list = Array.isArray(set.list) ? set.list : [];
+    const earned = list.filter((t) => t.unlocked).length;
+    const filter = st.filter || 'all';
+    const shown = list.filter((t) => filter === 'all' || (filter === 'unlocked') === !!t.unlocked);
+    const visible = shown.slice(0, st.limit);
+    const tab = (key, label, n) => h('button', {
+      type: 'button', class: 'tog', 'aria-pressed': String(filter === key), dataset: { fk: `tf:${set.npcommid}:${key}` },
+      onclick: () => { st.filter = key; st.limit = 48; repaint(`tf:${set.npcommid}:${key}`); },
+    }, h('span', { class: 'tick' }), `${label} ${n}`);
+    return h('section', { class: 'panel ach-panel tro-panel', 'aria-label': heading },
+      h('h2', null, h('i'), heading, h('span', null, systemCode(set.system))),
+      h('div', { class: 'pbody' },
+        h('div', { class: 'ach-sum' },
+          h('span', null, h('b', null, fmt(earned)), ` / ${fmt(list.length)} earned`),
+          set.last ? h('span', { title: formatMoment(set.last) }, 'last ' + timeAgo(set.last)) : null,
+          h('span', { class: 'tro-id' }, set.npcommid)),
+        h('div', { class: 'ach-bar', 'aria-hidden': 'true' }, h('i', { vars: { w: String(list.length ? Math.min(1, earned / list.length) : 0) } })),
+        gradeChips(set.grades),
+        list.length ? h('div', { class: 'ach-tabs seg', role: 'group', 'aria-label': 'Show trophies' },
+          tab('all', 'All', list.length), tab('unlocked', 'Earned', earned), tab('locked', 'Locked', list.length - earned)) : null,
+        h('ul', { class: 'ach-wall' }, visible.map((t) => trophyTile(set, t))),
+        shown.length > visible.length
+          ? h('button', {
+            type: 'button', class: 'btn sm ach-more', dataset: { fk: 'tro-more:' + set.npcommid },
+            onclick: () => { st.limit = shown.length; repaint('tro-more:' + set.npcommid); },
+          }, `Show all ${fmt(shown.length)}`)
+          : null));
+  }
+
+  // One row of the trophies page: the set's icon, title, games, chips and bar.
+  function trophySetRow(s) {
+    const share = s.count ? Math.min(1, s.earned / s.count) : 0;
+    return h('li', null, h('a', { class: 'tro-row', href: trophySetHref(s), vars: ui.systemTint(s.system), dataset: { fk: `ts:${s.system}:${s.npcommid}` } },
+      h('span', { class: 'tro-icon' }, icon('trophy'), trophyImage(api.trophySetIconUrl(s.system, s.npcommid))),
+      h('span', { class: 'tro-main' },
+        h('span', { class: 'tro-title' }, h('span', { class: 'sysb', title: systemName(s.system) }, systemCode(s.system)), h('b', null, s.title)),
+        h('span', { class: 'mute small' }, [
+          s.games && s.games.length ? s.games.map((g) => parseTitle(g.title).name).join(', ') : 'Not linked to a game of the library',
+          s.last ? 'last ' + timeAgo(s.last) : null].filter(Boolean).join(' / ')),
+        gradeChips(s.grades)),
+      h('span', { class: 'tro-count' }, h('b', null, `${fmt(s.earned)}/${fmt(s.count)}`),
+        h('span', { class: 'rec-bar', 'aria-hidden': 'true' }, h('i', { vars: { w: String(share) } })))));
+  }
+
+  // Trophies: every set the hub holds, the latest unlock first.
+  function viewTrophies() {
+    const view = { kind: 'trophies', dead: false };
+    const host = h('div', { class: 'ix tro-page' });
+    const root = h('div', { class: 'page' },
+      h('div', { class: 'pagehead' }, h('h1', null, 'Trophies'), h('span', { class: 'sub' }, 'Earned on the consoles, read from their synced trophy folders')), host);
+
+    function paint(d) {
+      const sets = (d && Array.isArray(d.sets)) ? d.sets : [];
+      if (!sets.length) {
+        host.replaceChildren(emptyPanel('No trophies yet', 'A PS3 game played in RPCS3 shows here once the console has synced its trophy folder to the hub.'));
+        return;
+      }
+      const t = d.total || {};
+      host.replaceChildren(
+        h('section', { class: 'panel', 'aria-label': 'All trophies' },
+          h('h2', null, h('i'), 'All trophies', h('span', null, plural(sets.length, 'game'))),
+          h('div', { class: 'pbody' },
+            h('div', { class: 'ach-sum' }, h('span', null, h('b', null, fmt(t.earned || 0)), ` / ${fmt(t.count || 0)} earned`),
+              t.last ? h('span', { title: formatMoment(t.last) }, 'last ' + timeAgo(t.last)) : null),
+            h('div', { class: 'ach-bar', 'aria-hidden': 'true' }, h('i', { vars: { w: String(t.count ? Math.min(1, t.earned / t.count) : 0) } })),
+            gradeChips(t.grades))),
+        h('section', { class: 'panel', 'aria-label': 'Games with trophies' },
+          h('h2', null, h('i'), 'Games'),
+          h('ul', { class: 'tro-list ix-body' }, sets.map(trophySetRow))));
+    }
+
+    async function load() {
+      try {
+        const d = await api.trophies();
+        if (view.dead) return;
+        const fk = captureFocus();
+        paint(d);
+        restoreFocus(fk);
+        settled();
+      } catch (err) {
+        if (view.dead) return;
+        await store.handleError(err);
+        host.replaceChildren(emptyPanel('The trophies could not be loaded', 'Reload the page to try again.'));
+      }
+    }
+
+    setMain(root, 'Trophies');
+    host.append(h('p', { class: 'loading-note' }, 'Loading...'));
+    load();
+    return Object.assign(view, { refresh() {}, reload: load });
+  }
+
+  // One trophy set in full, for a set whether or not a game of the library carries it.
+  function viewTrophySet(system, npcommid) {
+    const view = { kind: 'trophyset', dead: false };
+    const host = h('div', { class: 'ix tro-page' });
+    const root = h('div', { class: 'page', vars: ui.systemTint(system) }, host);
+    const wall = { filter: 'all', limit: 48 };
+    let data = null;
+
+    function paint() {
+      if (!data) return;
+      const fk = captureFocus();
+      const games = data.games || [];
+      host.replaceChildren(
+        h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' },
+          h('a', { href: '#/trophies', dataset: { fk: 'crumb-trophies' } }, 'Trophies'), h('span', { class: 'sep' }),
+          h('span', { 'aria-current': 'page' }, data.title)),
+        h('div', { class: 'pagehead' }, h('h1', null, data.title), data.detail && data.detail !== data.title ? h('span', { class: 'sub' }, data.detail) : null),
+        games.length
+          ? h('p', { class: 'tro-games' }, 'In the library: ', games.flatMap((g, i) => [i ? ', ' : null,
+            h('a', { href: ui.gameHref(g.system, g.id), dataset: { fk: 'tg:' + g.id } }, parseTitle(g.title).name)]))
+          : h('p', { class: 'mute small' }, 'No game of the library carries this trophy list on its disc.'),
+        trophiesPanel(data, wall, (focus) => { paint(); restoreFocus(focus); }, 'Trophies'));
+      document.title = `${data.title} - warpzone library`;
+      restoreFocus(fk);
+    }
+
+    async function load() {
+      try {
+        const d = await api.trophySet(system, npcommid);
+        if (view.dead) return;
+        data = d;
+        paint();
+        settled();
+      } catch (err) {
+        if (view.dead) return;
+        await store.handleError(err);
+        host.replaceChildren(emptyPanel('This trophy list is not available', err.code === 'not-found' ? 'The hub does not hold it (any more).' : 'It could not be loaded.',
+          h('a', { class: 'btn', href: '#/trophies' }, 'Back to Trophies')));
+      }
+    }
+
+    setMain(root, 'Trophies');
+    host.append(h('p', { class: 'loading-note' }, 'Loading...'));
+    load();
+    return Object.assign(view, { refresh() { paint(); }, reload: load });
+  }
+
+  // The native trophies on the home page's records: what was earned, per grade, and the way in.
+  function trophyRecords(tr) {
+    const t = tr.total;
+    if (!t || !(t.count > 0)) return null;
+    const share = Math.min(1, (t.earned || 0) / t.count);
+    return recBlock('Trophies',
+      h('p', { class: 'rec-big' }, h('b', null, fmt(t.earned || 0)), ' earned'),
+      gradeChips(t.grades),
+      h('div', { class: 'rec-line' }, h('span', { class: 'rec-bar', 'aria-hidden': 'true' }, h('i', { vars: { w: String(share) } })),
+        h('span', null, `${fmt(t.earned || 0)} / ${fmt(t.count)} in ${plural(t.sets, 'game')}`)),
+      h('a', { class: 'ach-link', href: '#/trophies', dataset: { fk: 'rec-trophies' } }, 'All trophies'));
+  }
+
   // The play statistics of a game: what the totals say, then each console.
   function playPanel(d) {
     const play = d.play;
@@ -1373,6 +1566,7 @@
     let videoFailed = false;
     let mediaKey = '';
     const wall = { filter: 'all', limit: 48 };
+    const trophyWalls = new Map(); // NPCommID -> {filter, limit}
 
     // The media column is rebuilt only when what it shows changes, so a refresh of the page (a
     // console's progress, a catalog run) never stops a video that is playing.
@@ -1463,6 +1657,10 @@
           savesPanel(d),
           filesPanel(parts)),
         ...[achievementsPanel(d, wall, (focus) => { paint(false); restoreFocus(focus); })].filter(Boolean),
+        ...(Array.isArray(d.trophies) ? d.trophies : []).map((set) => {
+          if (!trophyWalls.has(set.npcommid)) trophyWalls.set(set.npcommid, { filter: 'all', limit: 48 });
+          return trophiesPanel(set, trophyWalls.get(set.npcommid), (focus) => { paint(false); restoreFocus(focus); }, d.trophies.length > 1 ? `Trophies: ${set.title}` : 'Trophies');
+        }),
         ...(others.length ? [h('section', { class: 'panel', 'aria-label': 'Other versions' }, h('h2', null, h('i'), 'Other versions', h('span', null, String(others.length))),
           h('div', { class: 'vlist pbody' }, others.map((v) => {
             const known = S.byId.get(v.id);
@@ -1581,5 +1779,5 @@
 
   const resetFeatured = () => { featured = null; featuredData.clear(); featuredToken++; };
 
-  W.views = { resetFeatured, viewHome, viewSystems, viewSystem, viewConsoles, viewInbox, viewTrash, viewSearch, viewGame, setPendingScroll, scrollMemory, setMain, localSearch, filterMemory };
+  W.views = { resetFeatured, viewHome, viewSystems, viewSystem, viewConsoles, viewInbox, viewTrash, viewTrophies, viewTrophySet, viewSearch, viewGame, setPendingScroll, scrollMemory, setMain, localSearch, filterMemory };
 })();

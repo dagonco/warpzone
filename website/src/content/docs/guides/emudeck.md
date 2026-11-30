@@ -8,7 +8,7 @@ A profile says where things live on one kind of device: [`warpzone/data/profiles
 
 ## Saves covered
 
-RetroArch, Dolphin, PrimeHack (GC, Wii, states), DuckStation, PCSX2, melonDS, PPSSPP (saves, states), RPCS3 (savedata, trophy), Vita3K (savedata, trophy), MAME, RMG, ScummVM, Eden and Ryujinx (including the Switch user profiles, so a save keeps its owner on every console), Azahar, shadPS4, Cemu, Xenia (the Proton build or the native one), Flycast (only `vmu_save_*.bin` and `nvmem` files, never the BIOS next to them) and YARG (settings, scores, profiles, playlists and custom content; never `songcache.bin` or `badsongs.txt`).
+RetroArch, Dolphin, PrimeHack (GC, Wii, states), DuckStation, PCSX2, melonDS, PPSSPP (saves, states), RPCS3 (savedata, trophy), Vita3K (savedata, trophy), MAME, RMG, ScummVM, Eden and Ryujinx (including the Switch user profiles, so a save keeps its owner on every console), Azahar, shadPS4 (savedata, trophy), Cemu, Xenia (the Proton build or the native one), Flycast (only `vmu_save_*.bin` and `nvmem` files, never the BIOS next to them) and YARG (settings, scores, profiles, playlists and custom content; never `songcache.bin` or `badsongs.txt`).
 
 YARG syncs `custom/` in lowercase, as YARG on Linux writes it, and ignores the `*.bak` files it leaves in `profiles/`. If the hub holds the content under `saves/yarg/data/Custom`, rename it to `custom`.
 
@@ -120,6 +120,10 @@ The library UI treats that folder as part of the set: the CHD is not listed as a
 
 If you edit a whitelist by hand, add both lines yourself. A line without a trailing `/` names a file or a folder, and a whitelisted folder brings what is inside it ([Whitelists](/warpzone/setup/whitelists/)). Like the library itself, the disk travels from the hub to the consoles, not between consoles, and the edit takes effect within 5 minutes.
 
+## RPCS3 data of deleted games
+
+RPCS3 keeps two things outside the library for each PS3 game it runs: its compiled cache in `~/.cache/rpcs3/cache/<serial>` and the game data the disc installs at its first start in `~/Emulation/storage/rpcs3/dev_hdd0/game/<serial>` (often more than a GB, and where an update or DLC installed from a `.pkg` goes too). When you delete the game from the hub in the library UI, `warpzone prune` on each console removes both, and RPCS3's empty marker in `dev_hdd0/game/＄locks`, once the game itself is gone from that console. It finds the serial in RPCS3's `~/.config/rpcs3/games.yml`. Turning a game off for a console keeps them, saves and trophies always stay, and nothing is removed while RPCS3 runs. See [Whitelists and pruning](/warpzone/setup/whitelists/#pruning-what-a-device-no-longer-whitelists).
+
 ## Vita3K games
 
 `warpzone inbox` files a decrypted Vita dump in `library/roms/psvita/app/<TITLEID>/` with a `roms/psvita/<Title>.psvita` file that holds the title id ([Adding games](/warpzone/setup/inbox/#ps-vita-games)). ES-DE lists the `.psvita` file, and EmuDeck's `vita3k.sh` reads the title id from it and starts `Vita3K -Fr <TITLEID>`. Vita3K looks for the game in its own storage, `~/Emulation/storage/Vita3K/ux0/app/<TITLEID>`, which is not the library folder. The profile declares the bridge (`[links.vita3k]`: `source`, `target`, `process`, `match`, `require`), and one command keeps it up to date. A game whose `eboot.bin` is still encrypted also needs its licence in `ux0/license/<TITLEID>/<CONTENT_ID>.rif`, which `inbox` files in `roms/psvita/license/<TITLEID>/`; a second rule, `[links.vita3k-license]`, links that folder the same way (`noun = "license"` names it in messages; `create_target = true` makes `ux0/license` when `ux0` is there, because Vita3K only creates it when it installs a licence). Everything below applies to both rules, and `doctor` reports them as `Vita3K game links` and `Vita3K license links`:
@@ -161,6 +165,10 @@ To get Dreamcast saves synced, turn on the core option **Per-Game Visual Memory 
 The profile syncs `~/Emulation/storage/Vita3K/ux0/user/00/savedata` and `~/Emulation/storage/Vita3K/ux0/user/00/trophy` (the trophy definitions and the unlocks; Vita3K needs no key for them). A user created in Vita3K's own window can get another id (`01`, for example), and that user's saves are then not synced. Keep the saves under user `00` on every console: use the default user, or delete the other one and keep `00`. If the saves are already under another id, close Vita3K and move `ux0/user/<id>/savedata` to `ux0/user/00/savedata` (and `trophy` to `trophy` the same way).
 
 `warpzone doctor` reads `user-id:` in `~/.config/Vita3K/config.yml` and warns when it is not `00`.
+
+## shadPS4 syncs user 1000
+
+The profile syncs `~/.local/share/shadPS4/home/1000/savedata` and `~/.local/share/shadPS4/home/1000/trophy`, the unlock state of each game (`<NPCommID>.xml`). shadPS4 creates several user folders (`home/1001` to `home/1003` hold copies of the same trophy files), and only `1000`, the first, is synced. The trophy list shadPS4 builds from each game (`~/.local/share/shadPS4/trophy`) is not synced: shadPS4 regenerates it at every start, which needs the trophy key delivered from `library/bios/shadps4/keys.json` ([BIOS placements](#bios-placements)). The `trophy` folder exists only after shadPS4 has run a game with trophies, so until then it is skipped with a warning; run `warpzone provision device <name>` again afterwards.
 
 ## Xenia and Model 2 live inside `roms/`
 

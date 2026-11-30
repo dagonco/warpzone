@@ -6,7 +6,8 @@ flagged it as ignored in the folder database after a full rescan (`local.ignored
 in `GET /rest/db/file`) AND the hub still has the same file (`global`). Nothing
 here re-implements Syncthing's ignore matcher; see development/design/prune.md. One more
 case is deleted: a file the hub deleted on purpose, which `trash_record` says (rule 4b, "Files the
-hub deleted on purpose" in the same page).
+hub deleted on purpose" in the same page), and with it what an emulator kept for that game outside
+the library (`prune_leftovers`, "Emulator data of deleted games").
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from warpzone import trash_record
+from warpzone import prune_leftovers, trash_record
 from warpzone.config import DEFAULT_MAX_GIB, DEFAULT_RESCAN_TIMEOUT, Config
 from warpzone.errors import UsageError, WarpzoneError
 from warpzone.model import LIBRARY_ID, FolderSpec, device_specs
@@ -144,6 +145,9 @@ class FolderReport:
     kept: list[tuple[str, str]] = field(default_factory=list)  # (path, reason)
     generated: int = 0  # kept too, but expected: see `is_generated`
     untracked: int = 0
+    # Paths Syncthing tracks here (a verdict other than untracked or local-only): emulator data
+    # inside the folder is removed only when it holds none of them.
+    tracked: set[str] = field(default_factory=set)
     held_bytes: int = 0  # the regular files the walk found: what the device holds here
     deleted_files: int = 0
     deleted_bytes: int = 0
@@ -646,6 +650,8 @@ def inspect_folder(
                 if outcome != "ok":
                     verdict = Verdict.DIFFERS
                     reason = DIFFERS_REASON if outcome == "differs" else UNREADABLE_REASON
+        if verdict not in (Verdict.UNTRACKED, Verdict.LOCAL_ONLY):
+            report.tracked.add(entry.path)
         if verdict is Verdict.LEFTOVER:
             report.leftovers.append(entry)
         elif verdict is Verdict.TRASHED:
@@ -892,6 +898,135 @@ def print_report(
         )
 
 
+def _tilde(path: str, home: Path) -> str:
+    """`path` with the home folder written `~`, as a report shows it."""
+    base = str(home).rstrip("/")
+    if path == base or path.startswith(base + "/"):
+        return "~" + path[len(base) :]
+    return path
+
+
+def print_leftovers(
+    reports: Sequence[prune_leftovers.EmulatorReport],
+    rep: Reporter,
+    home: Path,
+    *,
+    summary_only: bool = False,
+) -> None:
+    """What each emulator kept for the games the hub deleted on purpose: counts, and the items
+    with their sizes unless `summary_only`."""
+    for report in reports:
+        key = report.rule.key
+        if report.found:
+            rep.out(
+                f"{key}: {len(report.found)} item(s) of {report.games} game(s) the hub deleted "
+                f"on purpose, {human(report.bytes)}"
+            )
+            if not summary_only:
+                for found in report.found:
+                    rep.out(f"  {_shown(_tilde(found.item.path, home))} ({human(found.size)})")
+        if report.kept:
+            rep.out(f"{key}: kept {len(report.kept)} item(s) of games the hub deleted on purpose")
+            if not summary_only:
+                for path, reason in report.kept:
+                    rep.out(f"  {_shown(_tilde(path, home))} ({reason})")
+
+
+def _protected_folders(
+    configured: Mapping[str, Mapping[str, Any]],
+    profile: Profile,
+    home: Path,
+    inspected: Sequence[str],
+) -> list[str]:
+    """The real paths of the folders emulator data is never removed from: every folder of the
+    local Syncthing and every save folder and BIOS placement of the profile, except the
+    whitelisted folders this run inspected."""
+    declared = [str(f.get("path") or "") for f in configured.values()]
+    for save in profile.saves.values():
+        declared += [save.path, *save.previous_paths]
+    declared += [placement.path for placement in profile.bios.values()]
+    real = {os.path.realpath(expand_home(p, home)) for p in declared if p}
+    return sorted(real - set(inspected))
+
+
+def _inspect_leftovers(
+    local: Client,
+    profile: Profile,
+    reports: Sequence[FolderReport],
+    configured: Mapping[str, Mapping[str, Any]],
+    home: Path,
+) -> list[prune_leftovers.EmulatorReport]:
+    """What the emulators kept for the games the record lists, once the library was inspected.
+    See development/design/prune.md, "Emulator data of deleted games"."""
+    library = next((r for r in reports if r.folder_id == LIBRARY_ID), None)
+    if library is None or library.record is None or not profile.leftovers:
+        return []
+    inspected = {os.path.realpath(r.root): r.tracked for r in reports}
+    return prune_leftovers.inspect(
+        profile.leftovers.values(),
+        root=library.root,
+        record=list(library.record.deleted),
+        hub_info=lambda path: _hub_info(local, path),
+        trashed={e.path for e in library.trashed},
+        home=str(home),
+        protected=_protected_folders(configured, profile, home, list(inspected)),
+        inspected=inspected,
+    )
+
+
+def _hub_info(client: Client, path: str) -> dict[str, Any] | None:
+    try:
+        return _db_file(client, LIBRARY_ID, path)
+    except SyncthingError:
+        return None
+
+
+def _apply_leftovers(
+    local: Client,
+    found: Sequence[prune_leftovers.EmulatorReport],
+    reports: Sequence[FolderReport],
+    spec: FolderSpec,
+    rep: Reporter,
+    *,
+    home: Path,
+    probes: DeviceProbes,
+) -> int:
+    """Remove the emulator data `found` lists, re-checking each item; returns the problems."""
+    library = next(r for r in reports if r.folder_id == LIBRARY_ID)
+    record = library.record
+    assert record is not None
+
+    def still_safe() -> str | None:
+        why = folder_problem(local, spec)
+        if why is None and not record_unchanged(local, LIBRARY_ID, library.root, record):
+            why = "the record of deleted games changed"
+        return why
+
+    prune_leftovers.apply(
+        found,
+        root=library.root,
+        home=str(home),
+        hub_info=lambda path: _hub_info(local, path),
+        still_safe=still_safe,
+        probes=probes,
+        rep=rep,
+        shown=lambda path: _shown(_tilde(path, home)),
+    )
+    problems = 0
+    for report in found:
+        if not report.found or report.postponed:
+            continue
+        key = report.rule.key
+        rep.out(f"{key}: deleted {report.deleted} item(s), {human(report.deleted_bytes)}")
+        if report.failed:
+            problems += 1
+            rep.warn(
+                f"{key}: {report.failed} item(s) were not deleted (changed meanwhile or a "
+                "delete failed)"
+            )
+    return problems
+
+
 def record_guard_refusal(
     state_base: Path, refused: Mapping[str, tuple[int, int]], when: float
 ) -> None:
@@ -1079,11 +1214,17 @@ def prune_device(
     if apply and state_base is not None and not busy and not skipped:
         _track_mismatches(state_base, rep, [m for r in reports for m in r.mismatches])
 
+    emulators = _inspect_leftovers(local, profile, reports, configured, home)
+    print_leftovers(emulators, rep, home, summary_only=unattended)
+    emulator_items = sum(len(e.found) for e in emulators)
+    emulator_bytes = sum(e.bytes for e in emulators)
+
     total_files = sum(r.files for r in reports)
     total_bytes = sum(r.bytes for r in reports)
     rep.out(f"total: {total_files} leftover file(s), {human(total_bytes)}")
 
-    deleting = apply and total_files > 0
+    deleting = apply and (total_files > 0 or emulator_items > 0)
+    held_back = False
     if deleting and unattended:
         # A device that is still pulling in one folder deletes nothing in any: what the
         # index says is not settled, and the next tick tries again.
@@ -1108,14 +1249,16 @@ def prune_device(
                 )
                 problems += 1
                 deleting = False
-    elif deleting and total_bytes > max_gib * GIB and not force:
+                held_back = True
+    elif deleting and total_bytes + emulator_bytes > max_gib * GIB and not force:
         rep.warn(
-            f"refusing to delete {human(total_bytes)}: more than --max-gib {max_gib:g}. "
-            "Check the report, then raise --max-gib or pass --force"
+            f"refusing to delete {human(total_bytes + emulator_bytes)}: more than --max-gib "
+            f"{max_gib:g}. Check the report, then raise --max-gib or pass --force"
         )
         problems += 1
         deleting = False
-    if deleting:
+        held_back = True
+    if deleting and total_files:
         for report in reports:
             marker = (configured[report.folder_id].get("markerName")) or ".stfolder"
             spec = next(sp for sp in specs if sp.id == report.folder_id)
@@ -1134,7 +1277,12 @@ def prune_device(
                     f"{report.folder_id}: {report.files - report.deleted_files} "
                     "file(s) were not deleted (changed meanwhile or a delete failed)"
                 )
-    elif total_files and not apply:
+    if deleting and emulator_items:
+        library_spec = next(sp for sp in specs if sp.id == LIBRARY_ID)
+        problems += _apply_leftovers(
+            local, emulators, reports, library_spec, rep, home=home, probes=probes
+        )
+    elif (total_files or emulator_items) and not apply:
         rep.out("report only: run again with --apply to delete")
 
     if state_base is not None and apply:
@@ -1143,7 +1291,7 @@ def prune_device(
             rep,
             refused,
             now(),
-            settled=not busy and not skipped and (deleting or total_files == 0),
+            settled=not busy and not skipped and not held_back,
         )
 
     if notify_url:

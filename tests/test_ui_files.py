@@ -161,13 +161,14 @@ class UiFilesTest(unittest.TestCase):
             self.assertLessEqual(found, paths, name)
 
     def test_the_ui_uses_every_endpoint_it_needs(self):
-        # /healthz is for the container's health check; the media and badge routes are <img> and
-        # <video> URLs, which the browser loads.
+        # /healthz is for the container's health check; the media, badge and trophy icon routes
+        # are <img> and <video> URLs, which the browser loads.
         needed = {e for e in design_endpoints() if e[1] != "/healthz"}
         used = js_requests() | {
             ("GET", normalize(p))
             for p in re.findall(
-                r"`(/api/v1/(?:games/\$\{[^`]*media/|ra/badges/)[^`]*)`", read("api.js")
+                r"`(/api/v1/(?:games/\$\{[^`]*media/|ra/badges/|trophies/\$\{[^`]*/icons?\b)[^`]*)`",
+                read("api.js"),
             )
         }
         self.assertEqual(needed - used, set())
