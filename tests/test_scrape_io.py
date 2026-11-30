@@ -891,6 +891,29 @@ class OneFolderDeepTest(HubCase):
         staged, dropped = scrape_io.stage(library, into, games)
         self.assertEqual((sorted(staged), dropped), (sorted(paths), []))
 
+    def test_an_arcade_set_is_staged_as_its_zip_and_never_as_its_disks(self):
+        library = self.hub.root / "library"
+        (library / "roms/mame/sf2").mkdir(parents=True)
+        (library / "roms/mame/sf2.zip").write_bytes(b"zip")
+        (library / "roms/mame/sf2/sf2.chd").write_bytes(b"disk")
+        raw = game(
+            "mame",
+            "roms/mame/sf2.zip",
+            "sf2",
+            extra=[("roms/mame/sf2", "dir", 4)],
+            gamelist="./sf2.zip",
+        )
+        into = self.hub.base / "input"
+        into.mkdir()
+        staged, dropped = scrape_io.stage(library, into, [raw])
+        self.assertEqual((list(staged), dropped), (["sf2.zip"], []))
+        self.assertEqual(
+            sorted(p.name for p in into.rglob("*") if p.is_file() or p.is_symlink()), ["sf2.zip"]
+        )
+        self.assertEqual(
+            os.path.realpath(into / "sf2.zip"), os.path.realpath(library / raw.primary)
+        )
+
     def test_a_staged_name_that_is_taken_is_not_reused(self):
         library = self.hub.root / "library"
         for path in ("roms/psx/Nested/Nested.cue", "roms/psx/psx/Nested/Nested.cue"):

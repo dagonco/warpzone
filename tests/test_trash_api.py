@@ -571,6 +571,32 @@ class ArcadeTests(TrashCase):
         )
         self.assertTrue((self.library / PACMAN.primary).exists())
 
+    def test_a_set_goes_to_the_trash_with_the_folder_of_its_disks(self) -> None:
+        self.with_dat()
+        sf2 = replace(
+            PACMAN,
+            id=catalog.game_id("roms/mame/sf2.zip"),
+            title="sf2",
+            key="sf2",
+            primary="roms/mame/sf2.zip",
+            parts=(
+                catalog.Part("roms/mame/sf2.zip", "file", 10, 1_700_000_000),
+                catalog.Part("roms/mame/sf2", "dir", 4, 1_700_000_000, files=1),
+            ),
+            gamelist="./sf2.zip",
+            size=14,
+        )
+        write_catalog(self.root, [("mame", PACMAN), ("mame", PUCKMAN), ("mame", sf2)])
+        self.put(sf2.primary, b"zip")
+        self.put("roms/mame/sf2/sf2.chd", b"disk")
+        self.start(progress_seconds=0)
+        entry = self.deleted(sf2)
+        self.assertFalse((self.library / "roms/mame/sf2").exists())
+        self.assertFalse((self.library / sf2.primary).exists())
+        trashed = self.root / "trash" / entry / "library"
+        self.assertEqual((trashed / "roms/mame/sf2/sf2.chd").read_bytes(), b"disk")
+        self.assertTrue((self.library / PACMAN.primary).exists())
+
     def test_a_clone_goes_alone_and_then_its_parent_can(self) -> None:
         self.with_dat()
         self.assertEqual(self.apply(PUCKMAN).status, 200)

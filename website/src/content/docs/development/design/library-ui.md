@@ -170,6 +170,14 @@ which are small) and returns the games. The rules, by system:
   one part, the folder; so is a `.ps3` directory in `ps3`. Any other directory is walked, and
   each entry in it follows the same rule. In a folder, a `.cue`, `.gdi` or `.m3u` file claims the
   files it names as parts of its game (`inbox.resolve_refs`); every other file is a game.
+- **`mame`.** The default rule, plus one: a folder `roms/mame/<set>/` beside a zip
+  `roms/mame/<set>.zip` (the same name, compared exactly) is a part of that zip's game, as one
+  `dir` part, and is not walked, so the CHD disks a person puts there (the folder MAME looks in
+  for the disks of a set) are not games of their own and are not hashed or scraped. The zip stays
+  the primary and `gamelist` still names it. A folder with no zip of its name beside it (a
+  stray folder, or a clone's disk kept in its parent's folder while the parent's zip is
+  missing) is walked as before and its files are games. Only the top of `roms/mame/` is
+  looked at.
 - **`ps4`.** Each folder `roms/ps4/games/<CUSA>/` is a game. Its parts are the folder and every
   `roms/ps4/shortcuts/*.desktop` whose `Exec=` path ends in `/games/<CUSA>/eboot.bin`. The
   folders `roms/ps4/games/<CUSA>-UPDATE/` (its update) and `roms/ps4/dlc/<CUSA>/` (its DLC)

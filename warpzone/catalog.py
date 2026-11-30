@@ -267,12 +267,30 @@ def _refs(path: str, text: str) -> list[str]:
 # ------------------------------------------------------------------ derivation
 
 
+def _mame_set_folders(tree: _Tree, folder: str, files: Sequence[Node]) -> dict[str, str]:
+    """Zip path -> path of the folder of its disks (`roms/mame/<set>/` beside `<set>.zip`).
+    See development/design/library-ui.md, "How parts are derived"."""
+    if folder != "roms/mame":
+        return {}
+    zips = {
+        posixpath.basename(n.path)[: -len(".zip")]: n.path
+        for n in files
+        if n.path.lower().endswith(".zip")
+    }
+    return {
+        zips[name]: n.path
+        for n in tree.kids(folder, DIR)
+        if (name := posixpath.basename(n.path)) in zips
+    }
+
+
 def _default_games(tree: _Tree, system: str, listing: Listing, roots: Sequence[str]) -> list[Game]:
     games: list[Game] = []
     claimed: set[str] = set()
 
-    def single(node: Node, title: str) -> None:
-        games.append(_build(tree, title, node.path, [node.path], _gamelist_path(system, node.path)))
+    def single(node: Node, title: str, extra: Sequence[str] = ()) -> None:
+        parts = [node.path, *extra]
+        games.append(_build(tree, title, node.path, parts, _gamelist_path(system, node.path)))
 
     def visit(folder: str) -> None:
         files = [
@@ -306,12 +324,17 @@ def _default_games(tree: _Tree, system: str, listing: Listing, roots: Sequence[s
                     tree, _title(name), sidecar.path, parts, _gamelist_path(system, sidecar.path)
                 )
             )
+        set_folders = _mame_set_folders(tree, folder, files) if system == "mame" else {}
         for node in files:
             if node.path not in claimed:
-                single(node, _title(posixpath.basename(node.path)))
+                extra = [set_folders[node.path]] if node.path in set_folders else []
+                single(node, _title(posixpath.basename(node.path)), extra)
+        taken = set(set_folders.values())
         for node in tree.kids(folder, DIR):
             name = posixpath.basename(node.path)
             lower = name.lower()
+            if node.path in taken:
+                continue
             if lower.endswith(".m3u") or (system == "ps3" and lower.endswith(".ps3")):
                 single(node, name[: name.rfind(".")])
             else:

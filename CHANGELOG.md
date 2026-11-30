@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Fixed
+
+- The library UI no longer lists the CHD disk of an arcade set as a game of its own. A folder `library/roms/mame/<set>/` beside `<set>.zip`, where MAME looks for the disks of a set, now belongs to the set's game: `warpzone scrape` does not ask ScreenScraper for the disk, turning the set on for a console whitelists the zip and the folder together (`!/roms/mame/<set>.zip` and `!/roms/mame/<set>`), and deleting the set takes the disk too. The catalog picks it up the next time it is rebuilt (`warpzone catalog`, or by `warpzone serve` every 6 hours). warpzone still never downloads the CHD: you place it by hand. See [Arcade CHDs (MAME)](https://dagonco.github.io/warpzone/guides/emudeck/#arcade-chds-mame).
+
 ## [0.4.0rc9] - 2026-11-29
 
 ### Added
