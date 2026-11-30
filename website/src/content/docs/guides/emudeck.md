@@ -90,6 +90,39 @@ Cemu keeps its saves below its MLC folder, `mlc_path` in `~/.config/Cemu/setting
 
 The console also has to receive the files: whitelist `!/extras/switch/updates` and `!/extras/switch/dlc` in its patterns file (see [Whitelists](/warpzone/setup/whitelists/)). Eden loads `.nsp`, `.xci`, `.xcz` and block-compressed `.nsz`; Ryujinx loads `.nsp` (what `inbox` stores) and only for a game already in its list. Eden uses the highest update version it finds. `warpzone doctor` reports `Eden update and DLC folder` and `Ryujinx update and DLC folder`.
 
+## Updates and DLC installed in an emulator
+
+Some updates and DLC are not files a console loads from the library. The emulator installs them once, into a folder of its own, and warpzone already syncs that folder between consoles as a save folder, so installing on one console is enough in principle. Switch is different: Eden and Ryujinx load its files straight from the library ([above](#switch-updates-and-dlc)). Wii U, PS Vita and PS3 need nothing here when your dumps already include their updates.
+
+Installing on one console and finding the result on another has not been tested end to end for 3DS, Xbox 360 and Wii. What follows is what the sync of each folder implies, not a promise. For all three:
+
+- Every console that should get the install must list `saves` in its `folders`, and have the game itself (its whitelist line) to use the update or DLC.
+- The folder syncs both ways and holds the emulator's saves too, so install on one console, let Syncthing finish, and only then play or install on another. Close the emulator before installing or leaving the console.
+- A save folder that does not exist yet is skipped until the emulator has run once; start it, then run `warpzone provision device <name>` again.
+
+### 3DS (Azahar)
+
+In Azahar, File > Install CIA installs a `.cia` update or DLC into its emulated SD card. The profile syncs that whole folder as `azahar-saves`: `~/Emulation/storage/azahar/sdmc` on the console, `saves/azahar/saves` on the hub. `warpzone inbox` does not handle `.cia` files ([3DS games](/warpzone/setup/inbox/#3ds-games)), so the `.cia` stays with you; run the install on one console. The SD card holds the games' save data too, so this is the folder where a 3DS save travels.
+
+### Xbox 360 (Xenia)
+
+Install a title update or DLC with Xenia, which puts it in its `content` folder. The profile syncs that folder as `xenia-content`: `~/Emulation/roms/xbox360/content` on the console (the Proton build of Xenia that EmuDeck installs), `saves/xenia/content` on the hub. It is inside `roms/xbox360`, but the whitelist `!/roms/xbox360/roms` keeps it out of the library folder ([Xenia and Model 2 live inside `roms/`](#xenia-and-model-2-live-inside-roms)), so only the save folder carries it. A console that runs the native build of Xenia syncs `~/.local/share/Xenia/content` instead (`xenia-native`, `saves/xenia/native` on the hub), a different hub folder: consoles on different builds do not share an install.
+
+### Wii (Dolphin)
+
+In Dolphin, Tools > Install WAD installs a channel, a game's update or DLC into the emulated Wii NAND. The profile syncs the whole NAND folder, not only its saves, as `dolphin-wii`: `~/.var/app/org.DolphinEmu.dolphin-emu/data/dolphin-emu/Wii` on the console, `saves/dolphin/wii` on the hub. Everything Dolphin writes there travels, installed titles, save data and Wii system files alike, and the folder is a flatpak data folder, so the SyncThingy override above applies ([Flatpak access to the emulators' folders](#flatpak-access-to-the-emulators-folders)). ES-DE lists the games of the library, not what is installed in the NAND, so start an installed channel from Dolphin itself. PrimeHack has its own NAND folder (`primehack-wii`) and does not share this one.
+
+### Arcade CHDs (MAME)
+
+A MAME set that needs a CHD disk takes it as a file by hand: `warpzone inbox` files the set's zip as `library/roms/mame/<set>.zip` and only lists the disks in a note, without checking or placing them ([Arcade sets](/warpzone/setup/inbox/#arcade-sets)). On the hub, put the CHD in `library/roms/mame/<set>/`, a folder named after the set, which is where MAME looks for the disks of a set (a clone that uses its parent's disk looks in the parent's folder). Then add the folder to the whitelist of every console that plays it, next to the zip's line that `inbox` prints:
+
+```
+!/roms/mame/<set>.zip
+!/roms/mame/<set>
+```
+
+A line without a trailing `/` names a file or a folder, and a whitelisted folder brings what is inside it, like `!/roms/ps4/dlc/<CUSAnnnnn>` ([Whitelists](/warpzone/setup/whitelists/)). Unlike the other three this travels from the hub to the consoles through the library, not between consoles, and the edit takes effect within 5 minutes. warpzone never downloads the CHD.
+
 ## Vita3K games
 
 `warpzone inbox` files a decrypted Vita dump in `library/roms/psvita/app/<TITLEID>/` with a `roms/psvita/<Title>.psvita` file that holds the title id ([Adding games](/warpzone/setup/inbox/#ps-vita-games)). ES-DE lists the `.psvita` file, and EmuDeck's `vita3k.sh` reads the title id from it and starts `Vita3K -Fr <TITLEID>`. Vita3K looks for the game in its own storage, `~/Emulation/storage/Vita3K/ux0/app/<TITLEID>`, which is not the library folder. The profile declares the bridge (`[links.vita3k]`: `source`, `target`, `process`, `match`, `require`), and one command keeps it up to date. A game whose `eboot.bin` is still encrypted also needs its licence in `ux0/license/<TITLEID>/<CONTENT_ID>.rif`, which `inbox` files in `roms/psvita/license/<TITLEID>/`; a second rule, `[links.vita3k-license]`, links that folder the same way (`noun = "license"` names it in messages; `create_target = true` makes `ux0/license` when `ux0` is there, because Vita3K only creates it when it installs a licence). Everything below applies to both rules, and `doctor` reports them as `Vita3K game links` and `Vita3K license links`:
