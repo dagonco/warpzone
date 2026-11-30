@@ -112,17 +112,6 @@ Install a title update or DLC with Xenia, which puts it in its `content` folder.
 
 In Dolphin, Tools > Install WAD installs a channel, a game's update or DLC into the emulated Wii NAND. The profile syncs the whole NAND folder, not only its saves, as `dolphin-wii`: `~/.var/app/org.DolphinEmu.dolphin-emu/data/dolphin-emu/Wii` on the console, `saves/dolphin/wii` on the hub. Everything Dolphin writes there travels, installed titles, save data and Wii system files alike, and the folder is a flatpak data folder, so the SyncThingy override above applies ([Flatpak access to the emulators' folders](#flatpak-access-to-the-emulators-folders)). ES-DE lists the games of the library, not what is installed in the NAND, so start an installed channel from Dolphin itself. PrimeHack has its own NAND folder (`primehack-wii`) and does not share this one.
 
-### Arcade CHDs (MAME)
-
-A MAME set that needs a CHD disk takes it as a file by hand: `warpzone inbox` files the set's zip as `library/roms/mame/<set>.zip` and only lists the disks in a note, without checking or placing them ([Arcade sets](/warpzone/setup/inbox/#arcade-sets)). On the hub, put the CHD in `library/roms/mame/<set>/`, a folder named after the set, which is where MAME looks for the disks of a set (a clone that uses its parent's disk looks in the parent's folder). Then add the folder to the whitelist of every console that plays it, next to the zip's line that `inbox` prints:
-
-```
-!/roms/mame/<set>.zip
-!/roms/mame/<set>
-```
-
-A line without a trailing `/` names a file or a folder, and a whitelisted folder brings what is inside it, like `!/roms/ps4/dlc/<CUSAnnnnn>` ([Whitelists](/warpzone/setup/whitelists/)). Unlike the other three this travels from the hub to the consoles through the library, not between consoles, and the edit takes effect within 5 minutes. warpzone never downloads the CHD.
-
 ## Vita3K games
 
 `warpzone inbox` files a decrypted Vita dump in `library/roms/psvita/app/<TITLEID>/` with a `roms/psvita/<Title>.psvita` file that holds the title id ([Adding games](/warpzone/setup/inbox/#ps-vita-games)). ES-DE lists the `.psvita` file, and EmuDeck's `vita3k.sh` reads the title id from it and starts `Vita3K -Fr <TITLEID>`. Vita3K looks for the game in its own storage, `~/Emulation/storage/Vita3K/ux0/app/<TITLEID>`, which is not the library folder. The profile declares the bridge (`[links.vita3k]`: `source`, `target`, `process`, `match`, `require`), and one command keeps it up to date. A game whose `eboot.bin` is still encrypted also needs its licence in `ux0/license/<TITLEID>/<CONTENT_ID>.rif`, which `inbox` files in `roms/psvita/license/<TITLEID>/`; a second rule, `[links.vita3k-license]`, links that folder the same way (`noun = "license"` names it in messages; `create_target = true` makes `ux0/license` when `ux0` is there, because Vita3K only creates it when it installs a licence). Everything below applies to both rules, and `doctor` reports them as `Vita3K game links` and `Vita3K license links`:
