@@ -65,6 +65,7 @@
       railItem('#/', 'home', 'home', 'Home'),
       railItem('#/search/', 'search', 'search', 'Search', '/'),
       railItem('#/consoles', 'consoles', 'pad', 'Consoles'),
+      railItem('#/trophies', 'trophies', 'trophy', 'Trophies'),
       h('p', { class: 'r-h' }, h('span', null, 'Systems'),
         h('span', { class: 'r-cons', 'aria-hidden': 'true' }, S.devices.map((d) => h('i', { title: d.name }, consoleCode(d.name)[0])))),
       S.systems.flatMap((s, i) => [
@@ -95,7 +96,7 @@
   function markNav() {
     const r = V.route;
     if (!r) return;
-    const key = r.name === 'system' ? 'system/' + r.system : r.name === 'game' ? 'system/' + r.system : r.name;
+    const key = r.name === 'system' ? 'system/' + r.system : r.name === 'game' ? 'system/' + r.system : r.name === 'trophyset' ? 'trophies' : r.name;
     for (const a of $$('[data-nav]')) {
       if (a.dataset.nav === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     }
@@ -121,22 +122,26 @@
     if (m) return { name: 'game', system: decodeURIComponent(m[1]), id: decodeURIComponent(m[2]) };
     m = /^\/system\/(.+)$/.exec(path);
     if (m) return { name: 'system', system: decodeURIComponent(m[1]) };
+    m = /^\/trophies\/([^/]+)\/([^/]+)$/.exec(path);
+    if (m) return { name: 'trophyset', system: decodeURIComponent(m[1]), id: decodeURIComponent(m[2]) };
     m = /^\/search(?:\/(.*))?$/.exec(path);
     if (m) return { name: 'search', q: decodeURIComponent(m[1] || '') };
     if (path === '/systems') return { name: 'systems' };
     if (path === '/consoles') return { name: 'consoles' };
     if (path === '/inbox') return { name: 'inbox' };
     if (path === '/trash') return { name: 'trash' };
+    if (path === '/trophies') return { name: 'trophies' };
     return { name: 'home' };
   }
 
-  const routeKey = (r) => (r.name === 'game' ? `game/${r.system}/${r.id}` : r.name === 'system' ? 'system/' + r.system : r.name === 'search' ? 'search' : r.name);
+  const routeKey = (r) => (r.name === 'game' ? `game/${r.system}/${r.id}` : r.name === 'trophyset' ? `trophyset/${r.system}/${r.id}`
+    : r.name === 'system' ? 'system/' + r.system : r.name === 'search' ? 'search' : r.name);
 
   function goUp() {
     const r = V.route;
     if (!r || r.name === 'home') return;
     if (V.depth > 0) { history.back(); return; }
-    location.hash = r.name === 'game' ? ui.systemHref(r.system) : '#/';
+    location.hash = r.name === 'game' ? ui.systemHref(r.system) : r.name === 'trophyset' ? '#/trophies' : '#/';
   }
 
   function mount(route) {
@@ -159,6 +164,8 @@
       case 'consoles': V.view = views.viewConsoles(); break;
       case 'inbox': V.view = views.viewInbox(); break;
       case 'trash': V.view = views.viewTrash(); break;
+      case 'trophies': V.view = views.viewTrophies(); break;
+      case 'trophyset': V.view = views.viewTrophySet(route.system, route.id); break;
       case 'search':
         V.q = route.q.trim();
         S.searchResult = null;

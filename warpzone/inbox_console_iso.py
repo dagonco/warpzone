@@ -220,7 +220,8 @@ def _iso_dir(f: BinaryIO, block: int, record: IsoRecord) -> list[IsoRecord] | No
     return iso_records(data, block) if len(data) == record.size else None
 
 
-def _detect_ps3(f: BinaryIO) -> Detected | None:
+def _ps3_game(f: BinaryIO) -> tuple[int, list[IsoRecord]] | None:
+    """The block size and the `PS3_GAME` entries of a PS3 disc (one with `PS3_DISC.SFB`)."""
     pvd = _read_at(f, ISO_PVD_OFFSET, SECTOR)
     if len(pvd) < SECTOR or pvd[0] != 1 or pvd[1:6] != b"CD001":
         return None
@@ -241,7 +242,28 @@ def _detect_ps3(f: BinaryIO) -> Detected | None:
     game = _find(top, "PS3_GAME")
     if sfb is None or game is None or not game.is_dir:
         return None
-    sfo = _find(_iso_dir(f, block, game) or [], "PARAM.SFO")
+    return block, _iso_dir(f, block, game) or []
+
+
+def ps3_trophy_folders(f: BinaryIO) -> list[str]:
+    """The folder names in `PS3_GAME/TROPDIR` of a PS3 disc (one per trophy set, named by its
+    NPCommID), in disc order; empty for anything else. Reads a few directory sectors only."""
+    found = _ps3_game(f)
+    if found is None:
+        return []
+    block, entries = found
+    tropdir = _find(entries, "TROPDIR")
+    if tropdir is None or not tropdir.is_dir:
+        return []
+    return [e.name for e in _iso_dir(f, block, tropdir) or [] if e.is_dir]
+
+
+def _detect_ps3(f: BinaryIO) -> Detected | None:
+    found = _ps3_game(f)
+    if found is None:
+        return None
+    block, entries = found
+    sfo = _find(entries, "PARAM.SFO")
     if sfo is None or not 0 < sfo.size <= MAX_SFO_BYTES:
         return None
     values = parse_sfo(_read_at(f, sfo.extent * block, sfo.size))

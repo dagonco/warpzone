@@ -26,6 +26,7 @@
     catalog: null,          // {ready, running, last_run, systems, games, updated} from /catalog
     recent: null,           // the games played most recently (/recent), or null when there are none
     ra: null,               // the RetroAchievements records (/ra/summary), or null when there are none
+    trophies: null,         // the native trophies (/trophies), or null when the hub holds no set
     recs: null,             // {unfinished: [...], similar: {to, games} | null} (/recommendations), or null when both are empty
     searchResult: null,     // {q, groups} from the API
     queue: null,            // the play queue (/queue), or null until it loaded
@@ -123,7 +124,8 @@
   async function loadHomeExtras(force) {
     if (!force && Date.now() - homeAskedAt < 30000) return false;
     homeAskedAt = Date.now();
-    const [recent, summary, recs] = await Promise.all([orNull(api.recent(12)), orNull(api.raSummary()), orNull(api.recommendations())]);
+    const [recent, summary, recs, trophies] = await Promise.all([orNull(api.recent(12)), orNull(api.raSummary()), orNull(api.recommendations()), orNull(api.trophies())]);
+    S.trophies = trophies && trophies.total && trophies.total.sets > 0 && Array.isArray(trophies.sets) ? trophies : null;
     const games = recent && Array.isArray(recent.games) ? recent.games.filter((g) => g && g.id && g.system) : [];
     S.recent = games.length ? games : null;
     S.ra = summary && summary.total && summary.user && summary.fetched ? summary : null;
