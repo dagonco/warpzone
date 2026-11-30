@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [0.4.0rc10] - 2026-11-30
+
 ### Added
 
 - On SteamOS with EmuDeck, `warpzone prune` now also removes what RPCS3 kept outside the library for a PS3 game you deleted from the hub in the library UI: its compiled cache (`~/.cache/rpcs3/cache/<serial>`), the game data it installed (`~/Emulation/storage/rpcs3/dev_hdd0/game/<serial>`, often more than a GB, together with any update or DLC installed there) and its empty marker in `dev_hdd0/game/＄locks`. It finds the serial in RPCS3's own `~/.config/rpcs3/games.yml`, by the path of the deleted game, and acts only once the hub has deleted the game on purpose and the console no longer has it: a game you only turned off for a console keeps all of it, since it may come back. Saves and trophies, and anything in a folder Syncthing syncs, are never touched, nothing is removed while RPCS3 runs, and a serial that a disc the console still holds carries keeps its data (so replacing a game with a new dump of it does not lose its installed updates). The report lists each item with its size (`rpcs3: 3 item(s) of 1 game(s) the hub deleted on purpose, 1.4 GiB`), `--apply` and the prune timer remove them, and `--max-gib` counts them. Other emulators can be added in the profile (`[leftovers.<emulator>]`). See [Whitelists and pruning](https://dagonco.github.io/warpzone/setup/whitelists/#pruning-what-a-device-no-longer-whitelists).
@@ -473,7 +475,8 @@ First public release. warpzone keeps one game library on a home server and deliv
 - `warpzone doctor` checks the tools, config, Syncthing, DATs and hub folder of a machine and prints the fix for each problem.
 - `warpzone status`, `check` and `render-ignores` to inspect folder state, validate the config and preview a device's ignore lines. `provision` supports `--dry-run`.
 
-[Unreleased]: https://github.com/dagonco/warpzone/compare/v0.4.0rc9...HEAD
+[Unreleased]: https://github.com/dagonco/warpzone/compare/v0.4.0rc10...HEAD
+[0.4.0rc10]: https://github.com/dagonco/warpzone/compare/v0.4.0rc9...v0.4.0rc10
 [0.4.0rc9]: https://github.com/dagonco/warpzone/compare/v0.4.0rc8...v0.4.0rc9
 [0.4.0rc8]: https://github.com/dagonco/warpzone/compare/v0.4.0rc7...v0.4.0rc8
 [0.4.0rc7]: https://github.com/dagonco/warpzone/compare/v0.4.0rc6...v0.4.0rc7
