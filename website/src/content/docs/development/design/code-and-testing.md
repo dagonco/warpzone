@@ -381,7 +381,8 @@ build the image; the `image` job of the weekly and manual runs does (see "CI" be
   that is not a venv, the clone's folder or the folder around the venv), and `selftest`. The syntax check,
   `selftest` and a full update run with every shell found among `sh`, `dash` and `bash`
   (`WZ_TEST_SHELL` picks the shell for all the others), and shellcheck runs when installed. CI
-  runs this file in its own `updater` job (Ubuntu with dash as `sh`, and macOS), apart from the
+  runs this file in its own `updater` job (Ubuntu with dash as `sh`, and macOS on the weekly and
+  manual runs), apart from the
   `test` job, which skips it with `WARPZONE_SKIP_UPDATER_SH=1`.
 - Self-update tests (`test_selfupdate.py`, `test_update_timer.py`): tag and version
   comparison as pure functions (including the order `rc1` < `rc2` < release); the settings
@@ -417,7 +418,10 @@ changes (`updater.sh`, `allowed_signers`, `procs.py`, `versions.py`, the package
 `tests/test_updater_sh.py`, `tests/support.py` or `pyproject.toml`). `lint` and `secrets`
 always run, and a change to `ci.yml` runs everything. A skipped job counts as passed for
 the required checks; the matrix jobs skip their steps rather than the whole job, so their
-checks keep their names.
+checks keep their names. The macOS entries of `test` and `updater` are left out of a pull
+request's matrix: macOS runners can wait long enough to time a job out, and macOS is where only
+the inbox and the hub commands run, so the weekly run covers it and no required check is a
+macOS one.
 
 - `lint`: ruff check + ruff format --check.
 - `typecheck`: mypy in strict mode on the `warpzone` package (`strict = true` in
@@ -425,10 +429,12 @@ checks keep their names.
   also refuses a tag whose SSH signature does not verify against `warpzone/data/allowed_signers`
   (`scripts/verify_tag_signature.py`, tested by `tests/test_verify_tag_signature.py` with
   throwaway repositories and keys).
-- `test`: unittest on Linux with Python 3.11 and 3.14 and on macOS with Python 3.14, without
+- `test`: unittest on Linux with Python 3.11 and 3.14 and, on the weekly and manual runs only,
+  on macOS with Python 3.14, without
   the updater script's tests (`WARPZONE_SKIP_UPDATER_SH=1`). The library UI's scripts are
   also parsed with node (`tests/test_ui_files.py`), skipped where node is not installed.
-- `updater`: `tests/test_updater_sh.py` on Ubuntu with dash as `sh` and on macOS.
+- `updater`: `tests/test_updater_sh.py` on Ubuntu with dash as `sh` and, on the weekly and
+  manual runs only, on macOS.
 - `e2e`: ubuntu-latest, downloads a pinned Syncthing release, verifies its
   SHA-256 against a value committed in the workflow, runs the e2e test.
 - `secrets`: gitleaks over the full history.
