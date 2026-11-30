@@ -2,13 +2,16 @@
 and prune removing them on a fake console."""
 
 import dataclasses
+import io
 import os
+import tempfile
 import unittest
 from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from console_iso_support import ps3_iso
 from support import FakeProc, device_probes
 from test_prune import hub_copy, ignored_info
 from test_prune_trashed import (
@@ -18,6 +21,7 @@ from test_prune_trashed import (
     record_entry,
     trashed_info,
 )
+from warpzone import procs
 from warpzone import prune_leftovers as pl
 from warpzone.profiles import Leftovers, ProfileError, load_profile, parse_profile
 from warpzone.prune_leftovers import DIR, FILE, LINK, Listing
@@ -75,6 +79,7 @@ def decide(
     found: Mapping[str, Listing] | None = None,
     protected: Collection[str] = (SAVEDATA, TROPHY),
     inspected: Mapping[str, Collection[str]] | None = None,
+    present: Collection[str] | None = frozenset(),
 ) -> pl.Plan:
     return pl.plan(
         rule,
@@ -89,6 +94,7 @@ def decide(
         listings=listings() if found is None else found,
         protected=protected,
         inspected={ROOT: {"roms/ps3/Kept Game.iso"}} if inspected is None else inspected,
+        present=present,
     )
 
 
@@ -271,6 +277,63 @@ class PlanTests(unittest.TestCase):
         self.assertEqual({i.game for i in result.items}, {GAME, OTHER_GAME})
 
 
+class PresentIdTests(unittest.TestCase):
+    def test_an_id_a_game_the_console_still_holds_carries_is_kept(self) -> None:
+        result = decide(present={ID, "BLES09999"})
+        self.assertEqual(result.items, [])
+        self.assertEqual(sorted(dict(result.kept)), THREE)
+        self.assertEqual(set(dict(result.kept).values()), {pl.HELD_ID})
+
+    def test_other_ids_held_do_not_matter(self) -> None:
+        self.assertEqual(paths(decide(present={OTHER_ID})), THREE)
+
+    def test_a_present_game_that_cannot_be_read_keeps_every_id(self) -> None:
+        result = decide(present=None)
+        self.assertEqual(result.items, [])
+        self.assertEqual(set(dict(result.kept).values()), {pl.UNKNOWN_HELD})
+
+    def test_a_declaration_without_a_reader_does_not_look(self) -> None:
+        rule = dataclasses.replace(RULE, held_id=None)
+        self.assertEqual(paths(decide(rule, present=None)), THREE)
+
+    def test_the_ps3_reader(self) -> None:
+        self.assertEqual(pl.read_held_id("ps3-param-sfo", _bytes(ps3_iso(ID))), ID)
+        self.assertIsNone(pl.read_held_id("ps3-param-sfo", _bytes(b"12345")))
+        self.assertIsNone(pl.read_held_id("ps3-param-sfo", _bytes(ps3_iso(ID, sfb=False))))
+        self.assertIsNone(pl.read_held_id("unknown", _bytes(ps3_iso(ID))))
+
+
+def _bytes(data: bytes) -> io.BytesIO:
+    return io.BytesIO(data)
+
+
+class ProcessExeTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.proc = FakeProc(Path(tmp.name) / "proc")
+
+    def running(self, **kw: Any) -> bool:
+        return procs.running(["rpcs3"], proc=self.proc.path, self_pid=1, parent_pid=1, **kw)
+
+    def test_the_executable_of_an_appimage_child_counts(self) -> None:
+        self.proc.add(77, "AppRun.wrapped")
+        os.symlink("/tmp/.mount_ab12/usr/bin/rpcs3", self.proc.path / "77" / "exe")
+        self.assertTrue(self.running(exe=True))
+        self.assertFalse(self.running())  # only when asked: other callers keep their rule
+
+    def test_a_deleted_executable_still_counts(self) -> None:
+        self.proc.add(78, "AppRun.wrapped")
+        os.symlink("/tmp/.mount_ab12/usr/bin/rpcs3 (deleted)", self.proc.path / "78" / "exe")
+        self.assertTrue(self.running(exe=True))
+
+    def test_another_executable_or_none_does_not(self) -> None:
+        self.proc.add(79, "AppRun.wrapped")
+        os.symlink("/tmp/.mount_ab12/usr/bin/rpcs3-helper", self.proc.path / "79" / "exe")
+        self.proc.add(80, "other")
+        self.assertFalse(self.running(exe=True))
+
+
 class GoneTests(unittest.TestCase):
     def test_gone_needs_the_record_the_hub_and_no_copy(self) -> None:
         hub = {GAME: deleted_info(), OTHER_GAME: live_info()}
@@ -375,6 +438,26 @@ class ProfileTests(unittest.TestCase):
     def test_a_valid_table(self) -> None:
         self.assertIn("rpcs3", parse_profile(profile_with(), "t").leftovers)
 
+    def test_templates_the_id_is_cleanly_separated_in(self) -> None:
+        for path in (
+            "~/a/b/{id}",
+            "~/a/b/{id}_v*",
+            "~/a/b/{id}.bin",
+            "~/a/b/{id}-x?",
+            "~/a/b/c_{id}",
+            "~/a/b/c.{id}.d",
+            "~/a/b/\uff04{id}",
+        ):
+            with self.subTest(path):
+                parse_profile(profile_with(paths=[path]), "t")
+
+    def test_the_reader_of_held_ids_is_optional(self) -> None:
+        rule = parse_profile(profile_with(held_id=None), "t").leftovers["rpcs3"]
+        self.assertIsNone(rule.held_id)
+        rule = parse_profile(profile_with(held_id="ps3-param-sfo"), "t").leftovers["rpcs3"]
+        self.assertEqual(rule.held_id, "ps3-param-sfo")
+        self.assertEqual(RULE.held_id, "ps3-param-sfo")
+
     def test_refusals(self) -> None:
         bad: list[dict[str, Any]] = [
             {"extra": 1},
@@ -401,6 +484,15 @@ class ProfileTests(unittest.TestCase):
             {"paths": ["~/a/{id}"]},
             {"paths": ["/a/{id}"]},
             {"paths": ["~/a/b/{id}/"]},
+            {"paths": ["~/a/b/{id}*"]},
+            {"paths": ["~/a/b/*{id}"]},
+            {"paths": ["~/a/b/{id}?"]},
+            {"paths": ["~/a/b/c{id}"]},
+            {"paths": ["~/a/b/{id}c"]},
+            {"paths": ["~/a/b/{id}1"]},
+            {"paths": ["~/a/b/*_{id}"]},
+            {"paths": ["~/a/b/x?{id}"]},
+            {"held_id": "nope"},
         ]
         for change in bad:
             with self.subTest(change), self.assertRaises(ProfileError):
@@ -669,6 +761,71 @@ class LeftoverDeviceTests(unittest.TestCase):
         self.assertEqual(len(calls), 3)
         self.assertEqual(sum(p.exists() for p in self.dev.items()), 1)
         self.assertIn("rpcs3: deleted 2 item(s)", self.out())
+
+    def test_nothing_while_the_emulator_runs_inside_its_appimage(self) -> None:
+        self.dev.synced_deletion()
+        # The AppImage runtime has quit; only the emulator it started runs, under another name.
+        self.dev.proc.add(4243, "AppRun.wrapped")
+        os.symlink("/tmp/.mount_ab12/usr/bin/rpcs3", self.dev.proc.path / "4243" / "exe")
+        self.assertEqual(self.dev.prune(apply=True), 0)
+        self.assert_untouched()
+        self.assertIn("rpcs3: running", self.out())
+
+    def test_a_game_the_console_holds_with_the_same_serial_keeps_them(self) -> None:
+        self.dev.synced_deletion()
+        newer = self.dev.root / "roms/ps3/Example Game (Europe) (Rev 1).dec.iso"
+        newer.parent.mkdir(parents=True, exist_ok=True)
+        newer.write_bytes(ps3_iso(ID))
+        self.assertEqual(self.dev.prune(apply=True), 0)
+        self.assert_untouched()
+        self.assertIn(f"({pl.HELD_ID})", self.out())
+
+    def test_a_game_the_console_holds_with_another_serial_does_not_matter(self) -> None:
+        self.dev.synced_deletion()
+        other = self.dev.root / OTHER_GAME
+        other.parent.mkdir(parents=True, exist_ok=True)
+        other.write_bytes(ps3_iso(OTHER_ID))
+        self.assertEqual(self.dev.prune(apply=True), 0)
+        for path in self.dev.items():
+            self.assertFalse(path.exists(), path)
+
+    def test_a_game_the_console_holds_that_cannot_be_read_keeps_them(self) -> None:
+        self.dev.synced_deletion()
+        other = self.dev.root / OTHER_GAME
+        other.parent.mkdir(parents=True, exist_ok=True)
+        other.write_bytes(b"not a disc")
+        self.assertEqual(self.dev.prune(apply=True), 0)
+        self.assert_untouched()
+        self.assertIn(f"({pl.UNKNOWN_HELD})", self.out())
+
+    def test_a_game_with_the_same_serial_that_arrives_before_the_delete_keeps_them(self) -> None:
+        self.dev.synced_deletion()
+        original = pl.inspect
+
+        def then_arrives(*args: Any, **kw: Any) -> list[pl.EmulatorReport]:
+            found = original(*args, **kw)
+            newer = self.dev.root / "roms/ps3/Example Game (Rev 1).dec.iso"
+            newer.parent.mkdir(parents=True, exist_ok=True)
+            newer.write_bytes(ps3_iso(ID))
+            return found
+
+        with mock.patch.object(pl, "inspect", then_arrives):
+            self.assertEqual(self.dev.prune(apply=True), 1)
+        self.assert_untouched()
+
+    def test_an_item_that_cannot_be_measured_is_kept_and_listed(self) -> None:
+        self.dev.synced_deletion()
+        real = pl.measure
+
+        def flaky(path: str) -> tuple[int, tuple[int, int, str]]:
+            if path.endswith(f"cache/{ID}"):
+                raise PermissionError("denied")
+            return real(path)
+
+        with mock.patch.object(pl, "measure", flaky):
+            self.assertEqual(self.dev.prune(), 0)
+        self.assertIn(f"  ~/.cache/rpcs3/cache/{ID} (cannot be read: denied)", self.out())
+        self.assertIn("rpcs3: 2 item(s) of 1 game(s)", self.out())
 
     def test_no_index_means_nothing(self) -> None:
         self.dev.synced_deletion()

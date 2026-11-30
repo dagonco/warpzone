@@ -507,6 +507,7 @@ index = "~/.config/rpcs3/games.yml"
 index_format = "yaml-flat"
 match = '[A-Z]{4}\d{5}'
 process = ["rpcs3", "rpcs3.AppImage"]
+held_id = "ps3-param-sfo"
 paths = [
   "~/.cache/rpcs3/cache/{id}",
   "~/Emulation/storage/rpcs3/dev_hdd0/game/{id}",
@@ -514,7 +515,8 @@ paths = [
 ]
 ```
 
-Every key is required and `profiles.parse_profile` refuses any other:
+The shipped file writes the U+FF04 of `＄locks` as the character itself; `\uFF04` is the same TOML
+string. Every key but `held_id` is required and `profiles.parse_profile` refuses any other:
 
 - `games`: the library paths whose deletion counts, relative to the library, matched segment by
   segment (`*` never crosses a `/`). No leading `/`, no empty, `.` or `..` segment.
@@ -524,13 +526,20 @@ Every key is required and `profiles.parse_profile` refuses any other:
   emulator whose index has another shape needs a reader in `prune_leftovers` first.
 - `match`: a regular expression an id must fully match before it is put into a path. Whatever it
   says, an id must also be made of `A-Z a-z 0-9 _ -` only.
-- `process`: the emulator's process names (as for `[links.*]`); nothing is removed while one
-  runs.
+- `process`: the emulator's process names; nothing is removed while one runs. Besides `comm` and
+  `argv[0]` as for `[links.*]`, prune compares the base name of the program a process runs, so
+  `rpcs3` also finds the emulator an AppImage starts under another name.
+- `held_id` (optional): the reader of the id of a game file the console holds, so that an id a
+  present game still carries keeps its data. Only `ps3-param-sfo` (the `TITLE_ID` of a PS3 disc
+  image) exists. Without it, prune does not look at the games the console holds.
 - `paths`: what to remove for an id. Each is an absolute path or one starting with `~/`, with
   `{id}` exactly once and only in its last component, and no other placeholder. The folders above
   it (the base) have no wildcard and no empty, `.` or `..` component, and sit at least two levels
   below `/` or `~`. The last component may use `*` and `?` (not `[`), so `{id}_v*` matches a
-  versioned name. A template that points into a save folder is not refused here, but `prune`
+  versioned name, but the id must be set apart: no wildcard before `{id}`, no ASCII letter or
+  digit right before it, and after it either nothing or a literal that does not start with an
+  ASCII letter or digit, before any wildcard (`{id}`, `{id}_v*`, `{id}.bin`, `cache_{id}` are
+  valid; `{id}*`, `*{id}`, `{id}?`, `c{id}`, `{id}c` are not). A template that points into a save folder is not refused here, but `prune`
   never removes anything there.
 
 Another emulator is added by data alone when its index is an `id: path` file and its leftovers are

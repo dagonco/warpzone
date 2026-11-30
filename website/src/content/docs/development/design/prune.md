@@ -290,6 +290,19 @@ what Syncthing tracks) keeps a candidate, listed with its reason, when:
   is allowed only when no file below it got a verdict other than "not known to Syncthing" or "the
   hub does not have it" in the walk of rule 3 (`FolderReport.tracked`), and when it does not hold
   the folder's root. A whitelisted folder that was not inspected is protected whole.
+- a game the console still holds carries the same id. The declaration's optional `held_id` names
+  a reader (`ps3-param-sfo` for RPCS3: the `TITLE_ID` of `PS3_GAME/PARAM.SFO`, read from the
+  volume descriptor, two directories and the SFO, never the whole image, with the inbox's own
+  code, `inbox_console_iso.ps3_title_id`). `prune_leftovers.held_ids` reads every file of the
+  library that the declaration's `games` match, except the copies this run deletes itself (rule
+  4b). This is what keeps the data of a game the hub replaced with another file of the same
+  serial (`A.iso` deleted, `A (Rev 1).iso` filed) while the index still names the deleted file
+  because RPCS3 has not run the new one yet. A file that cannot be read for its id (not a disc
+  image, a link, a folder on the way that cannot be listed) keeps every id of that emulator:
+  in doubt, nothing is removed.
+
+An item that cannot be measured (it went away or cannot be read between the listing and its
+`lstat`) is kept and listed with the error.
 
 A folder is removed with everything in it and never through a link: `shutil.rmtree`, which works
 through file descriptors where it can (`shutil.rmtree.avoids_symlink_attacks`); where it cannot,
@@ -300,7 +313,13 @@ links.
 the folders' own deletes, as a report otherwise. Not when the library was not inspected (skipped,
 or busy for the timer), and not when the size cap or the half-of-device guard refused the run.
 Nothing is removed while one of the declaration's `process` runs: the run says so and the next
-one tries again, which is not a failure; with no `/proc` to read, it warns and removes nothing.
+one tries again, which is not a failure; with no `/proc` to read, it warns and removes nothing. A
+process counts when its `comm`, the base name of its `argv[0]` or the base name of the program it
+runs (`readlink /proc/<pid>/exe`, without a ` (deleted)` suffix; `procs.running` with `exe`) is
+one of the names. The last is what finds RPCS3 started from EmuDeck's AppImage: the AppImage
+runtime is `rpcs3.AppImage`, but the emulator it starts is `AppRun.wrapped` running
+`/tmp/.mount_<random>/usr/bin/rpcs3`, and the runtime may be gone while the emulator runs. A
+`/proc/<pid>/exe` that cannot be read (another user's process) only drops that clue.
 No state is kept. Once removed, a path is not found again, so each item goes once; the check
 repeats while the record entry lives (180 days) and costs one read of the index and one listing
 per base.
@@ -309,8 +328,9 @@ per base.
 not deleted: the library folder still passes rules 1 and 2, the record file is the version that
 was read (`record_unchanged`), `global` for `P` is still deleted, nothing is at `P`, the index read
 again still maps the id to `P`, the base is still reached through no link, and the item is still
-the same folder or file (device, inode, kind) and not a link. The process check is made once per
-emulator, before its first removal.
+the same folder or file (device, inode, kind) and not a link. The process check and the ids of the
+games the console holds are read once per emulator, before its first removal; an id held then or
+at the inspection keeps its items (a game with that id that arrived meanwhile counts).
 
 **Output and counting.** Per emulator, `<emulator>: N item(s) of M game(s) the hub deleted on
 purpose, <size>`, then each item (`~` for the home folder) with its size, and the kept ones with
@@ -328,11 +348,11 @@ an item kept by the rules above is listed and is not a failure.
   `.pkg`. It goes with the game: the game was deleted on purpose. A PS3 game that is not a disc
   image (a `.pkg` installed into `dev_hdd0/game/`) is not in scope: `inbox` never places one, so
   the library and the record never hold one.
-- A game deleted and filed again under another name before a prune run, and not run since: the
-  index still maps the serial to the deleted path, so its data is removed. RPCS3 rebuilds the cache
-  and the installed data on the next start, and an update or DLC installed there must be installed
-  again. Filed again under the same name, the hub drops the path from the record and has the file,
-  so nothing is removed.
+- A game deleted and filed again under another name keeps its data while the console holds the
+  new file (see `held_id` above). Filed again under the same name, the hub drops the path from the
+  record and has the file, so nothing is removed either. Only a game filed again after the console
+  removed the data starts without it: RPCS3 rebuilds the cache and the installed data, and an update
+  or DLC installed there must be installed again.
 - Saves and trophies (`dev_hdd0/home/<user>/savedata` and `trophy`) are save folders and stay.
 
 ## Unattended runs

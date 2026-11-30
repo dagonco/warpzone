@@ -25,6 +25,15 @@ def _parent_of(proc: Path, pid: int) -> int | None:
         return None
 
 
+def _exe_name(entry: Path) -> str | None:
+    """The basename of the program a process runs, or None when it cannot be read."""
+    try:
+        target = os.readlink(entry / "exe")
+    except OSError:
+        return None
+    return os.path.basename(target.removesuffix(" (deleted)"))
+
+
 def running(
     names: Iterable[str],
     proc: Path = Path("/proc"),
@@ -32,8 +41,11 @@ def running(
     parent_pid: int | None = None,
     *,
     skip_ancestors: bool = False,
+    exe: bool = False,
 ) -> bool:
-    """Whether a process is one of `names`, judged by `comm` and the basename of `argv[0]`.
+    """Whether a process is one of `names`, judged by `comm` and the basename of `argv[0]`,
+    and with `exe` also by the basename of the program it runs (`/proc/<pid>/exe`), which names
+    an AppImage's emulator when its `comm` and `argv[0]` do not.
 
     The rest of a command line is never searched, so a shell, an editor or a launcher
     script that merely mentions the emulator does not count. Our own process and its
@@ -70,6 +82,8 @@ def running(
         except OSError:
             comm = None
         if comm is not None and comm in wanted_comm:
+            return True
+        if exe and _exe_name(entry) in wanted:
             return True
         try:
             raw = (entry / "cmdline").read_bytes()

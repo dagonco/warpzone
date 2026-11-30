@@ -12,12 +12,13 @@ import os
 import re
 import shutil
 import stat
+import struct
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
-from warpzone import procs, settings_formats
+from warpzone import inbox_console_iso, procs, settings_formats
 from warpzone.paths import expand_home
 from warpzone.probes import DeviceProbes
 from warpzone.profiles import Leftovers
@@ -34,6 +35,8 @@ IN_SYNCED = "a synced folder is or holds it"
 HOLDS_SYNCED = "it holds a synced folder"
 TRACKED = "it holds files Syncthing syncs"
 CHANGED = "changed since it was inspected"
+HELD_ID = "a game the console still holds has this id"
+UNKNOWN_HELD = "the id of a game the console still holds cannot be read"
 
 _DQ_ESCAPES = {"\\": "\\", '"': '"', "/": "/", "t": "\t", "n": "\n", "r": "\r", "0": "\0"}
 _DQ_HEX = {"x": 2, "u": 4, "U": 8}
@@ -227,6 +230,7 @@ def plan(
     listings: Mapping[str, Listing],
     protected: Collection[str],
     inspected: Mapping[str, Collection[str]],
+    present: Collection[str] | None = frozenset(),
 ) -> Plan:
     """What to remove for one declaration, and what is kept and why.
 
@@ -234,8 +238,10 @@ def plan(
     answers, `held` the ones the console still holds after this run, `index` the emulator's
     index, `roots` the library root as configured and as resolved, `listings` each existing base
     folder, `protected` the real paths of the folders never touched, and `inspected` each
-    whitelisted root this run walked with the paths Syncthing tracks there. All paths are
-    absolute and normalised."""
+    whitelisted root this run walked with the paths Syncthing tracks there. `present` holds the
+    ids of the games the console still holds, read with the declaration's `held_id`, or None
+    when one of them could not be read (then every id is kept). All paths are absolute and
+    normalised."""
     result = Plan()
     seen: set[str] = set()
     for game in gone(rule, record, hub, held):
@@ -258,7 +264,7 @@ def plan(
                         if kind == LINK
                         else NOT_PLAIN
                         if kind not in (DIR, FILE)
-                        else _refusal(path, protected, inspected)
+                        else _refusal(path, protected, inspected) or _held(rule, found, present)
                     )
                     if why is not None:
                         result.kept.append((path, why))
@@ -267,7 +273,81 @@ def plan(
     return result
 
 
+def _held(rule: Leftovers, found: str, present: Collection[str] | None) -> str | None:
+    if rule.held_id is None:
+        return None
+    if present is None:
+        return UNKNOWN_HELD
+    return HELD_ID if found in present else None
+
+
 # --------------------------------------------------------------------------- the disk
+
+
+def read_held_id(reader: str, f: BinaryIO) -> str | None:
+    """The id of a game file the console holds, read with `reader` (`[leftovers.*] held_id`);
+    None when it cannot be read. `ps3-param-sfo` reads the TITLE_ID of a PS3 disc image from a
+    few sectors, never the whole file."""
+    if reader != "ps3-param-sfo":
+        return None
+    try:
+        return inbox_console_iso.ps3_title_id(f) or None
+    except (OSError, ValueError, struct.error):
+        return None
+
+
+def _game_paths(root: str, pattern: str) -> list[str] | None:
+    """The paths below `root` that match a `games` pattern segment by segment, without following
+    a link to a folder; None when a folder on the way cannot be listed."""
+    current = [""]
+    segments = pattern.split("/")
+    for depth, segment in enumerate(segments):
+        last = depth == len(segments) - 1
+        following: list[str] = []
+        for rel in current:
+            try:
+                with os.scandir(os.path.join(root, rel) if rel else root) as entries:
+                    for entry in entries:
+                        if not fnmatch.fnmatchcase(entry.name, segment):
+                            continue
+                        if last or entry.is_dir(follow_symlinks=False):
+                            following.append(f"{rel}/{entry.name}" if rel else entry.name)
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+            except OSError:
+                return None
+        current = following
+    return current
+
+
+def held_ids(rule: Leftovers, root: str, exclude: Collection[str]) -> set[str] | None:
+    """The ids of the game files the console holds that the declaration's `games` match (the
+    paths in `exclude` left out), read with its `held_id`; None when one cannot be read."""
+    if rule.held_id is None:
+        return set()
+    found: set[str] = set()
+    for pattern in rule.games:
+        paths = _game_paths(root, pattern)
+        if paths is None:
+            return None
+        for rel in paths:
+            if rel in exclude:
+                continue
+            full = os.path.join(root, rel)
+            try:
+                st = os.lstat(full)
+                if stat.S_ISDIR(st.st_mode):
+                    continue
+                if not stat.S_ISREG(st.st_mode):
+                    return None
+                with open(full, "rb") as f:
+                    value = read_held_id(rule.held_id, f)
+            except OSError:
+                return None
+            if value is None:
+                return None
+            found.add(value)
+    return found
 
 
 def read_index(path: str, fmt: str) -> dict[str, str] | None:
@@ -361,6 +441,7 @@ class EmulatorReport:
     deleted_bytes: int = 0
     failed: int = 0
     postponed: bool = False
+    present: set[str] | None = field(default_factory=set)  # held ids seen when inspected
 
     @property
     def bytes(self) -> int:
@@ -402,6 +483,7 @@ def inspect(
             continue
         hub = {p: hub_info(p) for p in candidates}
         listings = {b: found for b in bases(rule, home) if (found := list_base(b)) is not None}
+        report.present = held_ids(rule, root, set(trashed))
         decided = plan(
             rule,
             record=candidates,
@@ -413,12 +495,14 @@ def inspect(
             listings=listings,
             protected=protected,
             inspected=inspected,
+            present=report.present,
         )
         report.kept = decided.kept
         for item in decided.items:
             try:
                 size, identity = measure(item.path)
-            except OSError:
+            except OSError as exc:
+                report.kept.append((item.path, f"cannot be read: {exc.strerror or exc}"))
                 continue
             report.found.append(Found(item, size, identity))
     return reports
@@ -477,7 +561,7 @@ def apply(
             continue
         key = report.rule.key
         try:
-            busy = procs.running(report.rule.process, proc=probes.proc)
+            busy = procs.running(report.rule.process, proc=probes.proc, exe=True)
         except procs.NoProc:
             rep.warn(
                 f"{key}: cannot tell whether it is running (no /proc), so its data of deleted "
@@ -489,7 +573,14 @@ def apply(
             rep.out(f"{key}: running, its data of deleted games waits for the next run")
             report.postponed = True
             continue
+        now = held_ids(report.rule, root, ())
+        present = None if now is None or report.present is None else now | report.present
         for found in report.found:
+            held = _held(report.rule, found.item.id, present)
+            if held is not None:
+                report.failed += 1
+                rep.warn(f"{key}: kept {shown(found.item.path)} ({held})")
+                continue
             why = still_safe()
             if why is not None:
                 rep.warn(f"{key}: stopped deleting: {why}")

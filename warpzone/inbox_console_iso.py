@@ -251,6 +251,13 @@ def _detect_ps3(f: BinaryIO) -> Detected | None:
     return Detected(PS3, title_id, title if isinstance(title, str) else "")
 
 
+def ps3_title_id(f: BinaryIO) -> str | None:
+    """The TITLE_ID of a PS3 disc image, read from a few sectors (the volume descriptor, two
+    directories and PARAM.SFO); None when it is not one."""
+    found = _detect_ps3(f)
+    return found.title_id if found is not None else None
+
+
 def detect(f: BinaryIO) -> Detected | None:
     """What a disc image is, from its signatures; None when it is none of the supported
     kinds. Reads a few kilobytes at fixed offsets and never the whole image."""

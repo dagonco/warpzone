@@ -268,6 +268,9 @@ class Leftovers:
     match: str  # an id must fully match it
     process: tuple[str, ...]
     paths: tuple[str, ...]  # templates with `{id}` once, in the last component
+    # How to read the id of a game the console holds (`prune_leftovers.read_held_id`); None
+    # when the declaration has no reader.
+    held_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1060,10 +1063,13 @@ def _parse_links(raw: Any, has_library: bool, err: Callable[[str], None]) -> dic
     return found
 
 
-_LEFTOVER_KEYS = {"games", "index", "index_format", "match", "process", "paths"}
+_LEFTOVER_KEYS = {"games", "index", "index_format", "match", "process", "paths", "held_id"}
 # The readers of an emulator's index (`prune_leftovers.parse_index`); keep in step.
 LEFTOVER_INDEX_FORMATS = ("yaml-flat",)
+# The readers of a held game's id (`prune_leftovers.read_held_id`); keep in step.
+LEFTOVER_HELD_ID_READERS = ("ps3-param-sfo",)
 _GLOB_CHARS = frozenset("*?[]")
+_ID_EDGE = re.compile(r"[A-Za-z0-9]")
 
 
 def _leftover_path_problem(value: Any) -> str | None:
@@ -1080,6 +1086,17 @@ def _leftover_path_problem(value: Any) -> str | None:
         return "no placeholder but {id}"
     if "[" in last or "]" in last:
         return "no [ or ] in the last component"
+    before, after = last.split("{id}")
+    literal = re.split(r"[*?]", after, maxsplit=1)[0]
+    if (
+        set(before) & _GLOB_CHARS
+        or (before and _ID_EDGE.fullmatch(before[-1]))
+        or (after and (not literal or _ID_EDGE.fullmatch(literal[0])))
+    ):
+        return (
+            "{id} set apart: no wildcard before it, no letter or digit next to it, and a "
+            "literal that starts with neither between it and any wildcard after it"
+        )
     if any(part in ("", ".", "..") for part in base) or len(base) < 2:
         return "a base folder at least two levels deep, with no empty, . or .. component"
     if any(set(part) & _GLOB_CHARS or "{" in part or "}" in part for part in base):
@@ -1143,6 +1160,10 @@ def _parse_leftovers(raw: Any, err: Callable[[str], None]) -> dict[str, Leftover
                 if why is not None:
                     err(f"{where}.paths: {path!r} must be {why}")
                     problems += 1
+        held_id = entry.get("held_id")
+        if held_id is not None and held_id not in LEFTOVER_HELD_ID_READERS:
+            err(f"{where}.held_id: must be one of {', '.join(LEFTOVER_HELD_ID_READERS)}")
+            problems += 1
         if not problems:
             found[key] = Leftovers(
                 key,
@@ -1152,6 +1173,7 @@ def _parse_leftovers(raw: Any, err: Callable[[str], None]) -> dict[str, Leftover
                 entry["match"],
                 tuple(entry["process"]),
                 tuple(entry["paths"]),
+                held_id,
             )
     return found
 
