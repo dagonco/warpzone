@@ -94,11 +94,16 @@ shadPS4 keeps one `<NPCommID>.xml` per game with the unlock state of each trophy
 file when a game with trophies starts and rewrites it in place on each unlock, without an atomic
 rename. Like `shadps4-saves` it covers only user 1000: shadPS4 creates several user folders
 (`home/1001` to `home/1003` held copies of the same files on a real console) and 1000 is the one
-the saves use. The list shadPS4 builds from the game, `~/.local/share/shadPS4/trophy/<NPCommID>/`
-(`Xml/`, `Icons/`), is not synced: shadPS4 regenerates it at every start, and it can only do so
-with the trophy key that `shadps4-keys` delivers (see "BIOS placements" below). The folder is
-created by shadPS4 when a game with trophies first starts, so until then it is skipped like any
-save folder that does not exist.
+the saves use. `shadps4-trophylist` syncs `~/.local/share/shadPS4/trophy`, the list shadPS4
+decrypts from each game with the trophy key that `shadps4-keys` delivers (see "BIOS placements"
+below): `<NPCommID>/Xml/` (`TROPCONF.XML`, `TROP.XML` and one `TROP_<nn>.XML` per language) and
+`<NPCommID>/Icons/`, about 6 MB per game, the same on every console. The hub reads it for the
+names and icons of the [native trophies](/warpzone/development/design/library-ui/#native-trophies).
+shadPS4 extracts a list only when its folder is missing (`ExtractTrophies` in
+`src/emulator.cpp`), and creates the unlock file by copying `Xml/TROPCONF.XML`, so the whole
+folder syncs, every language included: a console that received a list from the hub uses it as
+it is. Both folders are created by shadPS4 when a game with trophies first starts, so until then
+they are skipped like any save folder that does not exist.
 
 ## Library exclusions and BIOS placements
 

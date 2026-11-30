@@ -159,10 +159,10 @@ warpzone/
   progress.py        per-device progress states from the hub's completion (pure)
   saves_index.py     saves per game for the library API: exact matching of the hub's `saves/` to games
                      (pure), the listing and its short cache
-  trophies.py        native trophies for the library API: RPCS3's TROPCONF.SFM and TROPUSR.DAT, the
-                     disc link and the answers (pure)
+  trophies.py        native trophies for the library API: RPCS3's TROPCONF.SFM and TROPUSR.DAT,
+                     shadPS4's trophy XML and npbind.dat, the game link and the answers (pure)
   trophies_store.py  the trophy folders below the hub's `saves/` read on request with their cache, the
-                     icons, the NPCommIDs of each PS3 disc
+                     icons, the NPCommIDs of each PS3 disc and PS4 game
   serve.py           `warpzone serve`: http.server, sessions, the write lock, caches, background runs
   trash.py           deleting a game from the library UI as pure decisions: the plan and its refusals, the manifest and cleanups encodings, what a restore moves, which cleanup is ready (see library-ui.md)
   trash_record.py    the record of deleted games the hub delivers to the consoles: its JSON format, validation, what a write compacts and the index of what is recorded (pure; see library-ui.md)

@@ -1,7 +1,7 @@
 """The hub's native trophy files for `serve`: the trophy folders below `saves/` read on request
 and kept while their size and mtime stay the same, the icons, and the NPCommIDs of each PS3
-disc of the library. Nothing here writes, and no symbolic link is followed. The decisions are
-in `trophies`; see "Trophies" in development/design/library-ui.md.
+disc and PS4 game of the library. Nothing here writes, and no symbolic link is followed. The
+decisions are in `trophies`; see "Native trophies" in development/design/library-ui.md.
 """
 
 from __future__ import annotations
@@ -22,6 +22,14 @@ USR = "TROPUSR.DAT"
 SET_ICON = "ICON0.PNG"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 MAX_ICON_BYTES = 1 << 20
+# The save folder (below `saves/<emulator>/`) with one folder per set, by emulator.
+LIST_FOLDERS = {"rpcs3": "trophy", "shadps4": "trophylist"}
+# shadPS4: the unlock files `<NPCommID>.xml`, below the hub root; the set folder's subfolders.
+SHADPS4_UNLOCKS = ("saves", "shadps4", "trophy")
+SHADPS4_XML = "Xml"
+SHADPS4_ICONS = "Icons"
+SHADPS4_CONF = "TROPCONF.XML"
+NPBIND = ("sce_sys", "npbind.dat")
 
 Stamp = tuple[tuple[int, int] | None, ...]
 
@@ -30,7 +38,7 @@ def trophy_folder(system: str) -> tuple[str, ...] | None:
     """The folder of a system's trophy sets below the hub root, or None for a system with no
     trophy reader."""
     emulator = trophies.EMULATORS.get(system)
-    return ("saves", emulator, "trophy") if emulator else None
+    return ("saves", emulator, LIST_FOLDERS[emulator]) if emulator else None
 
 
 def _stat(path: Path) -> tuple[int, int] | None:
@@ -62,7 +70,9 @@ def read_bytes(root: Path, base: Path, name: str, limit: int) -> bytes | None:
 
 class TrophyStore:
     """The trophy sets of the hub, each parsed again only when one of its files changed; the
-    folder is listed again at most every `interval` seconds."""
+    folder is listed again at most every `interval` seconds. `language` is `[inbox]
+    scrape_language`, which picks the language file of a PS4 set
+    (`trophies.shadps4_language_files`)."""
 
     def __init__(
         self,
@@ -70,10 +80,12 @@ class TrophyStore:
         *,
         interval: float = CHECK_SECONDS,
         clock: Callable[[], float] = time.monotonic,
+        language: str | None = None,
     ) -> None:
         self.root = root
         self.interval = interval
         self.clock = clock
+        self.languages = trophies.shadps4_language_files(language)
         self._lock = threading.Lock()
         self._sets: dict[tuple[str, str], tuple[Stamp, TrophySet | None]] = {}
         self._checked = float("-inf")
@@ -102,6 +114,8 @@ class TrophyStore:
             return []
 
     def _read(self, system: str, base: Path, npcommid: str) -> tuple[Stamp, TrophySet | None]:
+        if system == "ps4":
+            return self._read_shadps4(base, npcommid)
         folder = base / npcommid
         stamp: Stamp = (_stat(folder / CONF), _stat(folder / USR))
         held = self._sets.get((system, npcommid))
@@ -116,6 +130,31 @@ class TrophyStore:
             except TrophyError:
                 found = None
         return stamp, found
+
+    def _read_shadps4(self, base: Path, npcommid: str) -> tuple[Stamp, TrophySet | None]:
+        """A PS4 set: its list folder's `TROPCONF.XML` and language files, and the unlock file
+        in the other folder. A set whose list has no language file that parses is left out."""
+        xml = base / npcommid / SHADPS4_XML
+        unlocks = self.root.joinpath(*SHADPS4_UNLOCKS)
+        names = (SHADPS4_CONF, *self.languages)
+        stamp: Stamp = (
+            *(_stat(xml / n) for n in names),
+            _stat(unlocks / f"{npcommid}.xml"),
+        )
+        held = self._sets.get(("ps4", npcommid))
+        if held is not None and held[0] == stamp:
+            return held
+        conf = read_bytes(self.root, xml, SHADPS4_CONF, trophies.MAX_FILE_BYTES)
+        usr = read_bytes(self.root, unlocks, f"{npcommid}.xml", trophies.MAX_FILE_BYTES)
+        for name in self.languages:
+            text = read_bytes(self.root, xml, name, trophies.MAX_FILE_BYTES)
+            if text is None:
+                continue
+            try:
+                return stamp, trophies.shadps4_set(npcommid, text, conf, usr)
+            except TrophyError:
+                continue
+        return stamp, None
 
     def sets(self) -> tuple[TrophySet, ...]:
         """Every readable set, by system and NPCommID; a set whose list is damaged is left out."""
@@ -152,15 +191,17 @@ class TrophyStore:
             name = f"TROP{trophy:03d}.PNG"
         else:
             return None
-        data = read_bytes(self.root, base / npcommid, name, MAX_ICON_BYTES)
+        folder = base / npcommid / SHADPS4_ICONS if system == "ps4" else base / npcommid
+        data = read_bytes(self.root, folder, name, MAX_ICON_BYTES)
         return data if data is not None and data.startswith(PNG_SIGNATURE) else None
 
-    # ------------------------------------------------------------- the PS3 discs
+    # ------------------------------------------------------------- the games
 
     def disc_ids(self, system: str, game: catalog.Game) -> tuple[str, ...]:
-        """The NPCommIDs a PS3 game's disc carries (`PS3_GAME/TROPDIR/<NPCommID>`), read once per
-        size and mtime the catalog records for the primary part; () for any other system."""
-        if system != "ps3":
+        """The NPCommIDs a game carries: a PS3 disc's `PS3_GAME/TROPDIR/<NPCommID>`, a PS4 game
+        folder's `sce_sys/npbind.dat`. Read once per size and mtime the catalog records for the
+        primary part; () for any other system."""
+        if system not in ("ps3", "ps4"):
             return ()
         part = next((p for p in game.parts if p.path == game.primary), None)
         if part is None:
@@ -170,9 +211,20 @@ class TrophyStore:
             held = self._discs.get(game.primary)
             if held is not None and held[0] == key:
                 return held[1]
-            found = trophies.disc_ids(self._tropdir(part))
+            if system == "ps3":
+                found = trophies.disc_ids(self._tropdir(part))
+            else:
+                found = self._npbind(part)
             self._discs[game.primary] = (key, found)
             return found
+
+    def _npbind(self, part: catalog.Part) -> tuple[str, ...]:
+        if part.type != catalog.DIR:
+            return ()
+        library = self.root / "library"
+        folder = library.joinpath(*part.path.split("/"), NPBIND[0])
+        data = read_bytes(self.root, folder, NPBIND[1], trophies.MAX_FILE_BYTES)
+        return trophies.parse_npbind(data) if data is not None else ()
 
     def _tropdir(self, part: catalog.Part) -> list[str]:
         library = self.root / "library"
@@ -198,7 +250,7 @@ class TrophyStore:
         except OSError:
             return []
 
-    def links(self, games: Sequence[tuple[str, catalog.Game]]) -> dict[str, list[dict[str, str]]]:
+    def links(self, games: Sequence[tuple[str, catalog.Game]]) -> trophies.Links:
         """`trophies.links` of the given catalog games."""
         return trophies.links(
             (system, g.id, g.title, self.disc_ids(system, g)) for system, g in games

@@ -365,10 +365,10 @@ the pauses, the downloads and the guarded writes.
 The trophies a console earns in an emulator that keeps the console's own trophy files reach the
 hub through the trophy save folders (see [Profiles](/warpzone/development/design/profiles/)), and the UI
 shows them next to RetroAchievements: a Trophies view, a panel on the game page and a block of
-the home page's records. Today that is the PS3 through RPCS3; shadPS4 (PS4) and Vita3K (PS Vita)
-are added as parsers of their own (see [What is left](#what-is-left)). RetroAchievements hides
-nothing, but a PS3 does: a hidden trophy that is not earned yet shows without its name, its
-detail and its icon.
+the home page's records. Today that is the PS3 through RPCS3 and the PS4 through shadPS4; Vita3K
+(PS Vita) is added as a parser of its own (see [What is left](#what-is-left)). RetroAchievements
+hides nothing, but a PlayStation does: a hidden trophy that is not earned yet shows without its
+name, its detail and its icon.
 
 ### What the hub reads
 
@@ -397,9 +397,42 @@ The API gives a UTC epoch in seconds, `(tick - 62135596800000000) // 1000000`; a
 one before 1970 is no time (`null`). It is the time of the emulated PS3's clock, which is the
 host's UTC unless RPCS3's console time setting moves it.
 
+**PS4 (shadPS4).** shadPS4 keeps two things per set, and the profile syncs both (see
+[Profiles](/warpzone/development/design/profiles/)): the unlock file
+`home/1000/trophy/<NPCommID>.xml` (hub `saves/shadps4/trophy/`) and the list it decrypts from the
+game with the trophy key, `trophy/<NPCommID>/` (hub `saves/shadps4/trophylist/<NPCommID>/`). The
+files are XML with the same `<trophyconf>` schema as `TROPCONF.SFM`, read the same way (after any
+declaration or comment; over 1 MiB, with a document type, without a `<trophyconf>` or not valid
+XML is damaged), as shadPS4 reads them (`src/core/libraries/np/np_trophy.cpp`):
+
+- `Xml/TROP_<nn>.XML`, one per PS4 system language (`00` Japanese, `01` English (US), `03`
+  Spanish (Spain), `20` Spanish (Latin America), up to `30`), and `Xml/TROP.XML`, the master:
+  `<title-name>`, `<title-detail>` and each trophy's `<name>` and `<detail>`.
+- `Xml/TROPCONF.XML`: each trophy's `id`, `ttype` and `hidden`, without names. shadPS4 copies it
+  to the unlock file the first time a game starts and takes the grade and the hidden flag from
+  there, so for a trophy it lists, its `ttype` and `hidden` win over the language file's.
+- The unlock file: the same `<trophy>` elements with `unlockstate` (unlocked when it starts with
+  `1`, `t`, `T`, `y` or `Y`, as pugixml's `as_bool` reads it) and `timestamp`, Unix seconds that
+  shadPS4 takes from the host clock (0 or none is no time). A missing or damaged unlock file, or
+  `TROPCONF.XML`, leaves the set with nothing unlocked, or the language file's grades.
+- `Icons/ICON0.PNG` (the set's icon) and `Icons/TROP<id>.PNG` (each trophy's).
+
+**Language.** The text comes from the first of these files that is there and parses: the files
+of `[inbox] scrape_language` (the language the library's metadata is scraped in; see
+[Configuration](/warpzone/reference/configuration/#inbox)), the closest first (`es`:
+`TROP_03.XML`, then `TROP_20.XML`), then `TROP.XML`. Unset, it is `TROP_01.XML`, the language
+shadPS4 uses by default (`console_language` 1 in `src/core/emulator_settings.h`), then
+`TROP.XML`. A language the PS4 has no file for (`sk`) reads `TROP.XML`. The whole list syncs, so
+each console keeps the language it is set to.
+
+A set is shown when its list is on the hub: an unlock file whose list is missing, or whose
+language files are all damaged, shows nothing (the list reaches the hub from any console that
+started the game with the trophy key). A list with no unlock file is a set with nothing earned.
+
 **When.** On request, never in the background and never writing anything: the trophy folder is
-listed at most every 5 seconds, and a set is parsed again only when the size or mtime of its
-`TROPCONF.SFM` or `TROPUSR.DAT` changed; otherwise the parsed set is kept in memory. Nothing is
+listed at most every 5 seconds, and a set is parsed again only when the size or mtime of one of
+its files changed (`TROPCONF.SFM` or `TROPUSR.DAT`; for a PS4 set `TROPCONF.XML`, the language
+files of the rule above and the unlock file); otherwise the parsed set is kept in memory. Nothing is
 written below `saves/` (those folders sync to the consoles), not even a cache file. A folder or
 file that is a symbolic link is not read: a set folder must be a real folder whose name is an
 NPCommID, and the files are read like the media (`safe_file` from the hub root, then opened
@@ -418,22 +451,29 @@ trophy list is in the console's language, the catalog in the dump's): a set no d
 library carries is still shown, with the title of its `TROPCONF.SFM` and no game. Two games
 whose discs carry the same set (two regions) both link to it.
 
-Pure (`trophies.py`): the two parsers, the tick conversion, the NPCommIDs of a disc, the links,
-which icons may be shown and the answers. I/O (`trophies_store.py`): the listing, the reads with
-their cache, the disc reads and the icons; `inbox_console_iso.ps3_trophy_folders` reads a disc.
+A PS4 game (`roms/ps4/games/<CUSA>/`) names its sets in `sce_sys/npbind.dat`, read as shadPS4
+reads it (`src/core/file_format/npbind.cpp`): a 0x80-byte big-endian header (magic `0xD294A018`,
+a version, the file size, the entry size and the entry count as 64-bit words, 0x60 reserved
+bytes), then per entry four records of a 16-bit type, a 16-bit size and that many bytes (the
+first is the NPCommID), followed by 0x98 bytes of padding. The well-formed NPCommIDs are kept;
+another magic, a record that does not fit or a file over 1 MiB is none. It is read and kept like
+the PS3 disc, by the size and mtime the catalog records for the game folder. A `.pkg` filed
+without being extracted has no link. A set links only to games of its own system: a PS3 set and
+a PS4 set with the same NPCommID are two sets, each with its own games.
+
+Pure (`trophies.py`): the parsers, the tick conversion, the language rule, the NPCommIDs of a disc
+and of an `npbind.dat`, the links, which icons may be shown and the answers. I/O
+(`trophies_store.py`): the listing, the reads with their cache, the disc and `npbind.dat` reads
+and the icons; `inbox_console_iso.ps3_trophy_folders` reads a disc.
 
 ### What is left
 
-- **PS4 (shadPS4):** the hub has `saves/shadps4/trophy/<NPCommID>.xml`, the unlock state only.
-  The names, details and icons are in the game's trophy file, which shadPS4 decrypts with the
-  trophy key into `~/.local/share/shadPS4/trophy/<NPCommID>/` on each console and which is not
-  synced. A reader needs either that list on the hub or the hub decrypting the game's own file.
 - **PS Vita (Vita3K):** the hub has `saves/vita3k/trophy/conf/<NPCommID>/` (`TROP.SFM` and its
   `TROP_xx.SFM` translations, icons) and `saves/vita3k/trophy/data/<NPCommID>/` (Vita3K's unlock
   file, whose layout is read from Vita3K's source first). The link to a game is the NPCommID
   of the installed app's `sce_sys/trophy/` folder.
 
-Each is a parser in `trophies.py` that ends in the same `TrophySet` and an entry in
+It is a parser in `trophies.py` that ends in the same `TrophySet` and an entry in
 `trophies.EMULATORS`; the endpoints and the page stay as they are.
 
 ## Metadata and media
@@ -613,7 +653,7 @@ with the genres, developer and year it shares with X; each is hidden when empty)
   `progress: null` it lists the achievements without marking any; with `dates: false` it shows
   the counts from the summary and leaves the tiles unmarked. The filter (all, unlocked, locked)
   exists only when the dates are known, and a long list shows the first 48 until asked. Then a
-  Trophies panel for each [trophy set](#trophies) the game's disc carries, built like the
+  Trophies panel for each [trophy set](#trophies) the game carries (a PS3 disc, a PS4 game), built like the
   achievements wall: the earned count and a bar, a chip per grade (earned of total), the filter
   (all, earned, locked) and a tile per trophy with its icon, name, detail, grade and the day it
   was earned; a hidden trophy not earned yet is a tile that says so, without an icon. At the
@@ -1719,8 +1759,8 @@ false}}}`, where `state` is `all`, `some` or `none` of the games turned on, `uns
 above), `media` (the kinds that exist), `ra` (`{"state", "achievements", "points", "url"}` as
 known), `achievements` ([below](#achievements)), `versions` (the other games with the same title
 key: id, system, title), `saves` (see [Saves per game](#saves-per-game)) and `trophies` (the
-[trophy sets](#trophies) its disc carries that the hub holds, each in full; `[]` for every other
-game).
+[trophy sets](#trophies) its PS3 disc or PS4 `npbind.dat` carries that the hub holds, each in
+full; `[]` for every other game).
 
 Play statistics come from the ledgers in `frontend/play-state/*.jsonl` (see [Play
 state](/warpzone/development/design/play-state/)), read again when a file changed (checked at
@@ -1915,9 +1955,9 @@ The native trophies (see [Native trophies](#native-trophies)). `GET /api/v1/trop
                       "silver": {"total": 7, "earned": 0}, "bronze": {"total": 32, "earned": 1}}}]}
 ```
 
-`system` is the catalog system the set belongs to (`ps3`), `title` the set's `<title-name>`
-(the NPCommID when it has none), `games` the catalog games whose disc carries it (empty when
-none does), `count` and `earned` its trophies, `grades` the same per grade (all four keys,
+`system` is the catalog system the set belongs to (`ps3` or `ps4`), `title` the set's
+`<title-name>` (the NPCommID when it has none), `games` the catalog games of that system that
+carry it (empty when none does), `count` and `earned` its trophies, `grades` the same per grade (all four keys,
 always), and `last` the UTC epoch of its latest unlock (`null`: none, or none with a time). The
 sets are in order of `last`, newest first, then those with none by title, system and NPCommID.
 A hub with no set answers `"sets": []` and zero totals.
@@ -2357,7 +2397,7 @@ network:
   `catalog.ra_state`, the catalog's JSON encoding and merge; `recommend` (the two shelves' rules);
   `ra_data` (the achievement
   cache's encoding, `game_view`, `summary_view`) and the parsers of `ra.py`; `trophies` (the
-  RPCS3 parsers, the tick conversion, the disc's NPCommIDs, the links and the trophy answers); `whitelist.escape`, `unescape`,
+  RPCS3 and shadPS4 parsers, the tick conversion, the language rule, the NPCommIDs of a disc and of an `npbind.dat`, the links and the trophy answers); `whitelist.escape`, `unescape`,
   `parse`, `parse_hand`, `render`, `normalize`, `apply`, `decide`, `decide_lines`, `effect`,
   `unsupported` and the migration's classification; `whitelist_history` (backup names, the
   comparison of two files, the diff, what a restore refuses and warns about); `queue` (the play queue's schema,
@@ -2381,7 +2421,7 @@ network:
   `queue_store` (the queue file: reading with a stamp, backups, the guarded write),
   `whitelist_store` (reading with a stamp, backups, the guarded write, the hub
   scan, the migration's walk, the restore), `saves_index.scan` and `SavesCache` (the listing of `saves/` and its
-  60-second cache), `trophies_store` (the trophy folders, their cache, the icons and the disc reads), `trash_store` (the listing for a plan, the moves and their rollback, the
+  60-second cache), `trophies_store` (the trophy folders, their cache, the icons and the disc and `npbind.dat` reads), `trash_store` (the listing for a plan, the moves and their rollback, the
   manifest, cleanups and record files, the restore, the purge, the questions to the hub for the
   cleanup), `serve` (sockets, sessions, the locks, the background runs, the caches).
 

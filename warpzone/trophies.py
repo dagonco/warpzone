@@ -1,6 +1,7 @@
 """Native trophies for the library UI, as pure functions: RPCS3's TROPCONF.SFM and TROPUSR.DAT
-parsed from bytes, the PS3 disc link and the answers of the trophy endpoints. See "Trophies"
-in development/design/library-ui.md; `trophies_store` reads the files.
+and shadPS4's trophy XML files parsed from bytes, the PS3 disc and PS4 `npbind.dat` links and
+the answers of the trophy endpoints. See "Native trophies" in development/design/library-ui.md;
+`trophies_store` reads the files.
 
 Each emulator has a parser that ends in the same `TrophySet`, so the views do not know which
 emulator a set came from.
@@ -15,12 +16,12 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-MAX_FILE_BYTES = 1 << 20  # a TROPCONF.SFM or TROPUSR.DAT over this is refused
+MAX_FILE_BYTES = 1 << 20  # a trophy file or npbind.dat over this is refused
 GRADES = ("platinum", "gold", "silver", "bronze")
 _TTYPE = {"P": "platinum", "G": "gold", "S": "silver", "B": "bronze"}
 NPCOMMID = re.compile(r"^[A-Z]{4}\d{5}_\d{2}$")
 # The emulator folder below the hub's `saves/` whose trophies a catalog system shows.
-EMULATORS = {"ps3": "rpcs3"}
+EMULATORS = {"ps3": "rpcs3", "ps4": "shadps4"}
 
 # TROPUSR.DAT, as RPCS3 reads it (rpcs3/Loader/TROPUSR.h and TROPUSR.cpp): big-endian; a 0x30-byte
 # header (magic, unknown, table count, unknown, 32 reserved bytes), then one 0x20-byte header
@@ -113,9 +114,10 @@ def parse_tropusr(data: bytes) -> dict[int, int | None]:
     return unlocked
 
 
-def parse_tropconf(data: bytes) -> Conf:
-    """A TROPCONF.SFM (the PS3 trophy list, UTF-8 XML after a signature comment). Anything that
-    is not a `<trophyconf>` raises `TrophyError`."""
+def _trophyconf(data: bytes) -> ET.Element:
+    """The `<trophyconf>` element of a trophy XML file, read from where it starts (after a
+    signature comment or an XML declaration). A file over 1 MiB, with a document type, without
+    the element or not valid XML raises `TrophyError`."""
     if len(data) > MAX_FILE_BYTES:
         raise TrophyError("the file is too large")
     if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
@@ -129,12 +131,24 @@ def parse_tropconf(data: bytes) -> Conf:
         raise TrophyError(f"not valid XML ({exc})") from exc
     if root.tag != "trophyconf":
         raise TrophyError(f"the root element is <{root.tag}>")
+    return root
+
+
+def _trophy_id(node: ET.Element) -> int | None:
+    raw = (node.get("id") or "").strip()
+    return int(raw) if raw.isdigit() and len(raw) <= 4 else None
+
+
+def parse_tropconf(data: bytes) -> Conf:
+    """A trophy list: RPCS3's TROPCONF.SFM, or one of shadPS4's `TROPCONF.XML`, `TROP.XML` and
+    `TROP_xx.XML` (the same `<trophyconf>` schema). Anything that is not one raises
+    `TrophyError`."""
+    root = _trophyconf(data)
     found: dict[int, Trophy] = {}
     for node in root.findall("trophy"):
-        raw = (node.get("id") or "").strip()
-        if not raw.isdigit() or len(raw) > 4:
+        number = _trophy_id(node)
+        if number is None:
             continue
-        number = int(raw)
         found.setdefault(
             number,
             Trophy(
@@ -175,24 +189,150 @@ def rpcs3_set(npcommid: str, conf: bytes, usr: bytes | None) -> TrophySet:
     )
 
 
-# ----------------------------------------------------------------------------- the disc link
+# ----------------------------------------------------------------------------- shadPS4
+
+# The language files of shadPS4's decrypted list (`s_language_xml_names` in
+# src/core/libraries/np/np_trophy.cpp: `TROP_<n>.XML` for the PS4 system language n), by
+# `[inbox] scrape_language` code, the closest first. `TROP.XML` is shadPS4's own fallback.
+SHADPS4_LANGUAGES: dict[str, tuple[int, ...]] = {
+    "ja": (0,),
+    "en": (1, 18),
+    "fr": (2, 22),
+    "es": (3, 20),
+    "de": (4,),
+    "it": (5,),
+    "nl": (6,),
+    "pt": (7, 17),
+    "ru": (8,),
+    "ko": (9,),
+    "zh": (11, 10),
+    "fi": (12,),
+    "sv": (13,),
+    "da": (14,),
+    "no": (15,),
+    "pl": (16,),
+    "tr": (19,),
+    "cz": (23,),
+    "hu": (24,),
+    "sk": (),
+}
+SHADPS4_DEFAULT_LANGUAGE = 1  # `console_language` in src/core/emulator_settings.h
+SHADPS4_MASTER = "TROP.XML"
+_TRUE = frozenset("1tTyY")  # pugixml's as_bool, which shadPS4 uses for `unlockstate`
+
+
+def shadps4_language_files(language: str | None) -> tuple[str, ...]:
+    """The list files to read a set's text from, the first that exists winning: those of the
+    language, or of shadPS4's default language when it is unset, then `TROP.XML`."""
+    numbers = SHADPS4_LANGUAGES.get(language, ()) if language else (SHADPS4_DEFAULT_LANGUAGE,)
+    return (*(f"TROP_{n:02d}.XML" for n in numbers), SHADPS4_MASTER)
+
+
+def parse_shadps4_unlocks(data: bytes) -> dict[int, int | None]:
+    """The unlocked trophies of shadPS4's `home/<user>/trophy/<NPCommID>.xml`: trophy id to the
+    Unix time in seconds (None for none or 0). A file that is not a `<trophyconf>` raises
+    `TrophyError`."""
+    unlocked: dict[int, int | None] = {}
+    for node in _trophyconf(data).findall("trophy"):
+        number = _trophy_id(node)
+        if number is None or (node.get("unlockstate") or " ").strip()[:1] not in _TRUE:
+            continue
+        stamp = (node.get("timestamp") or "").strip()
+        seconds = int(stamp) if stamp.isdigit() else 0
+        unlocked.setdefault(number, seconds or None)
+    return unlocked
+
+
+def shadps4_set(npcommid: str, text: bytes, conf: bytes | None, usr: bytes | None) -> TrophySet:
+    """A set from shadPS4's files: the title, names and details from `text` (the language file),
+    each trophy's grade and hidden flag from `conf` (`TROPCONF.XML`, which shadPS4 copies to
+    the unlock file) when it lists it, and the unlocks from `usr`. A missing or damaged `conf`
+    or `usr` is left aside; a damaged `text` raises `TrophyError`."""
+    parsed = parse_tropconf(text)
+    try:
+        shape = {t.id: t for t in parse_tropconf(conf).trophies} if conf is not None else {}
+    except TrophyError:
+        shape = {}
+    try:
+        unlocked = parse_shadps4_unlocks(usr) if usr is not None else {}
+    except TrophyError:
+        unlocked = {}
+    listed = tuple(
+        Trophy(t.id, shape[t.id].grade, shape[t.id].hidden, t.name, t.detail)
+        if t.id in shape
+        else t
+        for t in parsed.trophies
+    )
+    ids = {t.id for t in listed}
+    return TrophySet(
+        "ps4",
+        npcommid,
+        parsed.title or npcommid,
+        parsed.detail,
+        listed,
+        {k: v for k, v in unlocked.items() if k in ids},
+    )
+
+
+# ----------------------------------------------------------------------------- the game link
 
 
 def disc_ids(names: Iterable[str]) -> tuple[str, ...]:
-    """The NPCommIDs among the folder names of a disc's `TROPDIR`, exact and sorted."""
+    """The well-formed NPCommIDs among `names` (the folder names of a PS3 disc's `TROPDIR`),
+    exact and sorted."""
     return tuple(sorted({n for n in names if NPCOMMID.match(n)}))
 
 
 GameRef = dict[str, str]
+Links = dict[tuple[str, str], list[GameRef]]
 
 
-def links(games: Iterable[tuple[str, str, str, Sequence[str]]]) -> dict[str, list[GameRef]]:
-    """Catalog games by NPCommID, from (system, game id, title, the disc's NPCommIDs); each
-    list sorted by game id."""
-    found: dict[str, list[GameRef]] = {}
+# npbind.dat, as shadPS4 reads it (src/core/file_format/npbind.cpp and npbind.h): a 0x80-byte
+# big-endian header (magic, version, u64 file size, u64 entry size, u64 entry count, 0x60
+# reserved bytes), then per entry four records of u16 type, u16 size and that many bytes (the
+# first holds the NPCommID), followed by 0x98 bytes of padding.
+NPBIND_MAGIC = 0xD294A018
+_NPBIND_HEADER = 0x80
+_NPBIND_RECORDS = 4
+_NPBIND_PADDING = 0x98
+_MAX_NPBIND_ENTRIES = 64
+
+
+def parse_npbind(data: bytes) -> tuple[str, ...]:
+    """The well-formed NPCommIDs of a PS4 game's `sce_sys/npbind.dat`, exact and sorted; () for a
+    file shadPS4 would not load."""
+    if len(data) > MAX_FILE_BYTES or len(data) < _NPBIND_HEADER:
+        return ()
+    magic, _, _, _, count = struct.unpack_from(">IIQQQ", data, 0)
+    if magic != NPBIND_MAGIC or count > _MAX_NPBIND_ENTRIES:
+        return ()
+    names: list[str] = []
+    at = _NPBIND_HEADER
+    for _ in range(count):
+        records: list[bytes] = []
+        for _ in range(_NPBIND_RECORDS):
+            if at + 4 > len(data):
+                return ()
+            size = struct.unpack_from(">HH", data, at)[1]
+            at += 4
+            if at + size > len(data):
+                return ()
+            records.append(data[at : at + size])
+            at += size
+        at = min(at + _NPBIND_PADDING, len(data))
+        names.append(records[0].rstrip(b"\0").decode("ascii", "replace"))
+    return disc_ids(names)
+
+
+def links(games: Iterable[tuple[str, str, str, Sequence[str]]]) -> Links:
+    """Catalog games by (system, NPCommID), from (system, game id, title, the game's
+    NPCommIDs): a set links only to games of its own system. Each list sorted by game id."""
+    found: Links = {}
     for system, game_id, title, ids in games:
         for npcommid in ids:
-            found.setdefault(npcommid, []).append({"id": game_id, "system": system, "title": title})
+            found.setdefault((system, npcommid), []).append(
+                {"id": game_id, "system": system, "title": title}
+            )
     return {k: sorted(v, key=lambda g: g["id"]) for k, v in found.items()}
 
 
@@ -255,12 +395,17 @@ def _order(view: Mapping[str, Any]) -> tuple[Any, ...]:
     return (last is None, -(last or 0), view["title"].casefold(), view["system"], view["npcommid"])
 
 
+def games_of(linked: Mapping[tuple[str, str], Sequence[GameRef]], s: TrophySet) -> list[GameRef]:
+    """The catalog games a set links to (`links`)."""
+    return list(linked.get((s.system, s.npcommid), ()))
+
+
 def summary_response(
-    sets: Iterable[TrophySet], linked: Mapping[str, Sequence[GameRef]]
+    sets: Iterable[TrophySet], linked: Mapping[tuple[str, str], Sequence[GameRef]]
 ) -> dict[str, Any]:
     """`GET /api/v1/trophies`: every set, the latest unlock first (sets with none by title),
     and the totals."""
-    views = sorted((set_summary(s, linked.get(s.npcommid, ())) for s in sets), key=_order)
+    views = sorted((set_summary(s, games_of(linked, s)) for s in sets), key=_order)
     grades = {g: {"total": 0, "earned": 0} for g in GRADES}
     for view in views:
         for grade, counts in view["grades"].items():

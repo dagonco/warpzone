@@ -26,7 +26,7 @@ class ProfileTests(unittest.TestCase):
     def test_shipped_profile_loads(self) -> None:
         profile = load_profile("steamos-emudeck")
         self.assertEqual(profile.paths["library"], "~/Emulation")
-        self.assertEqual(len(profile.saves), 38)
+        self.assertEqual(len(profile.saves), 39)
         ryujinx = profile.saves["ryujinx-user"]
         self.assertEqual((ryujinx.emu, ryujinx.kind), ("ryujinx", "user"))
         self.assertEqual(ryujinx.ignore, ("!/save", "!/saveMeta", "*"))
@@ -43,6 +43,7 @@ class ProfileTests(unittest.TestCase):
             "vita3k-saves",
             "vita3k-trophy",
             "shadps4-trophy",
+            "shadps4-trophylist",
             "mame-saves",
             "mame-states",
             "rmg-saves",
@@ -65,9 +66,12 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(saves["ryujinx-profiles"].path, "~/.config/Ryujinx/bis/system/save")
         self.assertEqual(saves["xenia-content"].path, "~/Emulation/roms/xbox360/content")
         self.assertEqual(saves["xenia-native"].path, "~/.local/share/Xenia/content")
-        # Only user 1000, like the saves; the list shadPS4 regenerates at every start stays out.
+        # Only user 1000, like the saves.
         self.assertEqual(saves["shadps4-trophy"].path, "~/.local/share/shadPS4/home/1000/trophy")
         self.assertEqual(saves["shadps4-trophy"].ignore, ())
+        # The decrypted list, whole: shadPS4 extracts it only when its folder is missing.
+        self.assertEqual(saves["shadps4-trophylist"].path, "~/.local/share/shadPS4/trophy")
+        self.assertEqual(saves["shadps4-trophylist"].ignore, ())
 
     def test_flycast_syncs_only_saves_never_the_bios(self) -> None:
         flycast = load_profile("steamos-emudeck").saves["flycast-saves"]

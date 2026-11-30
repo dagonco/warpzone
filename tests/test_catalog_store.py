@@ -2,7 +2,6 @@
 hook `inbox --apply` runs. Everything happens in a temporary hub root."""
 
 import hashlib
-import io
 import json
 import os
 import tempfile
@@ -14,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from inbox_support import RAHASHER, make_stub
-from support import API_KEY, DECK_ID, HUB_ID
+from support import API_KEY, DECK_ID, HUB_ID, http_error
 from test_cli import run
 from warpzone import catalog, catalog_store, ra, safefile
 from warpzone.catalog_store import CatalogError
@@ -633,7 +632,7 @@ class RaListsTests(StoreCase):
 
     def test_a_failed_download_with_no_cache_is_a_failed_result(self) -> None:
         def denied(url: str) -> bytes:
-            raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, io.BytesIO())  # type: ignore[arg-type]
+            raise http_error(self, url, 401, "Unauthorized")
 
         results = self.lists(fetch=denied)
         self.assertTrue(all(r.failed for r in results))

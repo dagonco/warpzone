@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from library_support import games, write_catalog
-from support import config_data
+from support import config_data, http_error
 from test_catalog_store import StoreCase
 from test_cli import run
 from test_serve import EXAMPLE, PNG, TINY, ServeCase
@@ -172,7 +172,7 @@ class FetchTests(unittest.TestCase):
 
     def test_failures_name_their_kind_and_never_the_key(self) -> None:
         def forbidden(url: str) -> bytes:
-            raise urllib.error.HTTPError(url, 429, "slow down", None, None)  # type: ignore[arg-type]
+            raise http_error(self, url, 429, "slow down")
 
         def unreachable(url: str) -> bytes:
             raise urllib.error.URLError(f"cannot reach {url}")
@@ -262,7 +262,7 @@ class BadgeTests(unittest.TestCase):
         )
 
         def missing(url: str, limit: int) -> tuple[bytes, str]:
-            raise urllib.error.HTTPError(url, 404, "no", None, None)  # type: ignore[arg-type]
+            raise http_error(self, url, 404, "no")
 
         def html(url: str, limit: int) -> tuple[bytes, str]:
             return PNG_OK, "text/html"
@@ -753,7 +753,7 @@ class PassTests(PassCase):
         def fetch(url: str) -> bytes:
             if "GetGameExtended" in url and "i=77" in url:
                 self.urls.append(url)
-                raise urllib.error.HTTPError(url, 404, "no", None, None)  # type: ignore[arg-type]
+                raise http_error(self, url, 404, "no")
             return self.fetch(url)
 
         with mock.patch.object(ra_store, "STOP_AFTER", 1):
@@ -772,7 +772,7 @@ class PassTests(PassCase):
         def binary(url: str, limit: int) -> tuple[bytes, str]:
             self.binary.append(url)
             if "/200" in url:
-                raise urllib.error.HTTPError(url, 404, "no", None, None)  # type: ignore[arg-type]
+                raise http_error(self, url, 404, "no")
             return PNG_OK, "image/png"
 
         with mock.patch.object(ra_store, "STOP_AFTER", 1):

@@ -58,7 +58,7 @@ class ModelTests(unittest.TestCase):
         self.assertIn("wz-media", specs)
         self.assertIn("wz-esde", specs)
         self.assertNotIn("wz-songs", specs)
-        self.assertEqual(sum(1 for i in specs if i.startswith("wz-save-")), 37)
+        self.assertEqual(sum(1 for i in specs if i.startswith("wz-save-")), 38)
         self.assertIn("wz-save-ryujinx-user", specs)
 
     def yarg_cfg(self, *folders: str):

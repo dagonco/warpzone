@@ -5,6 +5,7 @@ import urllib.error
 from typing import Any
 
 import access_support as sup
+from support import http_error
 from warpzone import access_jwt, access_keys
 from warpzone.access_keys import AccessGate
 
@@ -112,7 +113,7 @@ class FetchTests(GateCase):
                 self.assertFalse(self.check(gate))
 
     def test_a_http_error_is_logged_by_its_status_only(self) -> None:
-        self.fetch.answer = urllib.error.HTTPError("https://x/y?secret=1", 503, "Bad", None, None)  # type: ignore[arg-type]
+        self.fetch.answer = http_error(self, "https://x/y?secret=1", 503, "Bad")
         gate = self.gate()
         self.assertFalse(self.check(gate))
         self.assertIn("HTTP 503", self.logs[0])
