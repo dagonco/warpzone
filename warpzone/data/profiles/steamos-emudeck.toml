@@ -313,6 +313,25 @@ match = 'PCS[A-I]\d{5}'
 noun = "license"
 create_target = true
 
+# What an emulator keeps outside the library for a game. Once the hub deletes the game on purpose
+# (it is in the record of deleted games), `prune` removes these for it, and never a save folder.
+# RPCS3 compiles each game it runs into its cache and installs the disc's game data (and any update
+# or DLC installed from a .pkg) into dev_hdd0/game, with an empty marker in `＄locks` (U+FF04, a
+# fullwidth dollar sign, written as an escape). The serial comes from RPCS3's own games.yml,
+# `<serial>: <path of the game it ran>`. See development/design/prune.md, "Emulator data of
+# deleted games".
+[leftovers.rpcs3]
+games = ["roms/ps3/*.iso"]
+index = "~/.config/rpcs3/games.yml"
+index_format = "yaml-flat"
+match = '[A-Z]{4}\d{5}'
+process = ["rpcs3", "rpcs3.AppImage"]
+paths = [
+  "~/.cache/rpcs3/cache/{id}",
+  "~/Emulation/storage/rpcs3/dev_hdd0/game/{id}",
+  "~/Emulation/storage/rpcs3/dev_hdd0/game/＄locks/{id}_v*",
+]
+
 # Emulator settings: the files whose keys `warpzone settings` layers across devices.
 # A key is common unless it is listed under `device`. Patterns match the canonical key
 # (see development/design/emulator-settings.md, "Format handlers"): `*` is any run of characters, `?` one, and

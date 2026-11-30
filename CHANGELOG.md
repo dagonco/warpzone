@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added
+
+- On SteamOS with EmuDeck, `warpzone prune` now also removes what RPCS3 kept outside the library for a PS3 game you deleted from the hub in the library UI: its compiled cache (`~/.cache/rpcs3/cache/<serial>`), the game data it installed (`~/Emulation/storage/rpcs3/dev_hdd0/game/<serial>`, often more than a GB, together with any update or DLC installed there) and its empty marker in `dev_hdd0/game/＄locks`. It finds the serial in RPCS3's own `~/.config/rpcs3/games.yml`, by the path of the deleted game, and acts only once the hub has deleted the game on purpose and the console no longer has it: a game you only turned off for a console keeps all of it, since it may come back. Saves and trophies, and anything in a folder Syncthing syncs, are never touched, and nothing is removed while RPCS3 runs. The report lists each item with its size (`rpcs3: 3 item(s) of 1 game(s) the hub deleted on purpose, 1.4 GiB`), `--apply` and the prune timer remove them, and `--max-gib` counts them. Other emulators can be added in the profile (`[leftovers.<emulator>]`). See [Whitelists and pruning](https://dagonco.github.io/warpzone/setup/whitelists/#pruning-what-a-device-no-longer-whitelists).
+
 ### Fixed
 
 - The library UI no longer lists the CHD disk of an arcade set as a game of its own. A folder `library/roms/mame/<set>/` beside `<set>.zip`, where MAME looks for the disks of a set, now belongs to the set's game: `warpzone scrape` does not ask ScreenScraper for the disk, turning the set on for a console whitelists the zip and the folder together (`!/roms/mame/<set>.zip` and `!/roms/mame/<set>`), and deleting the set takes the disk too. The catalog picks it up the next time it is rebuilt (`warpzone catalog`, or by `warpzone serve` every 6 hours). warpzone still never downloads the CHD: you place it by hand. See [Arcade CHDs (MAME)](https://dagonco.github.io/warpzone/guides/emudeck/#arcade-chds-mame).

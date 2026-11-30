@@ -73,9 +73,20 @@ It asks Syncthing which files it ignores (after a full rescan) instead of guessi
 
 One more case is deleted. A game you turned off on a console and then deleted from the hub in the library UI never reaches the console as a deletion, because it is no longer synced there. The hub keeps a record of what the UI deleted and delivers it to every console, so `prune` removes the console's copy when the record lists that very file (same size and modification time, and the same SHA-1 when it has one) and the hub no longer has it. The report shows it as one more line, `wz-library: N file(s) the hub deleted on purpose, SIZE`, and lists those files with the others. A report does not read the files to compare their content; `--apply` does it first and keeps, with the reason, a copy whose content differs from the record. Deleting a file from the hub by hand is never enough: only the UI writes the record, so a copy the record does not list is kept and reported as "the hub does not have it". A copy whose trash entry was purged before the hub ran this version, or whose record entry expired (180 days), needs a manual delete. See [Files the hub deleted on purpose](/warpzone/development/design/prune/#files-the-hub-deleted-on-purpose).
 
+For such a game, `prune` also removes what the emulator kept for it outside the library, once the console no longer has the game (Syncthing deleted it, or `prune` just did). On SteamOS with EmuDeck that is RPCS3: the compiled cache in `~/.cache/rpcs3/cache/<serial>`, the game data it installed in `~/Emulation/storage/rpcs3/dev_hdd0/game/<serial>` (with any update or DLC installed there) and an empty marker in `dev_hdd0/game/＄locks`. The serial comes from RPCS3's own list of the games it ran (`~/.config/rpcs3/games.yml`), so a game RPCS3 never started has nothing to remove. A game you only turned off for a console keeps all of it, because it may come back, and saves, trophies and anything in a folder Syncthing syncs are never touched. Nothing is removed while RPCS3 runs; the next run does it. The report lists each item with its size:
+
+```
+rpcs3: 3 item(s) of 1 game(s) the hub deleted on purpose, 1.4 GiB
+  ~/.cache/rpcs3/cache/BLES00001 (64.0 MiB)
+  ~/Emulation/storage/rpcs3/dev_hdd0/game/BLES00001 (1.4 GiB)
+  ~/Emulation/storage/rpcs3/dev_hdd0/game/＄locks/BLES00001_v01.00 (0 B)
+```
+
+See [Emulator data of deleted games](/warpzone/development/design/prune/#emulator-data-of-deleted-games).
+
 | Guard or option | Effect |
 |---|---|
-| `--max-gib N` (default 50) | Refuses to delete more than N GiB in one run unless you pass `--force`. It counts the files the hub deleted on purpose too. |
+| `--max-gib N` (default 50) | Refuses to delete more than N GiB in one run unless you pass `--force`. It counts the files the hub deleted on purpose, and the emulator data of those games, too. |
 | Protected paths | Never touches `.stfolder`, `.stignore`, the whitelist files or other Syncthing folders. |
 | Bootstrap | Refuses to run while a device is still bootstrapping. |
 | `--list` | Prints every file. |

@@ -5,7 +5,9 @@ title: "Pruning"
 Removing a pattern from a device's whitelist stops Syncthing from syncing those
 files but leaves the copies on the device. `warpzone prune` deletes them,
 safely. It runs on the device against the local Syncthing, and only ever looks
-at the folders warpzone manages **and** whitelists (`wz-library`, `wz-songs`).
+at the folders warpzone manages **and** whitelists (`wz-library`, `wz-songs`). The one exception
+is what an emulator kept outside the library for a game the hub deleted on purpose (see
+[Emulator data of deleted games](#emulator-data-of-deleted-games)).
 
 ## How a leftover is detected
 
@@ -215,6 +217,123 @@ What is deleted and what is not:
 
 The unattended runs apply 4b too. These files count as leftovers for the half-of-device guard and
 for `--max-gib`; see [Unattended runs](#unattended-runs).
+
+## Emulator data of deleted games
+
+An emulator writes data of its own for a game outside the library, and it stays when the game
+goes. RPCS3 compiles each game it runs into `~/.cache/rpcs3/cache/<serial>/` (tens of MB) and
+installs the disc's game data into `dev_hdd0/game/<serial>/` of its storage (often more than a
+GB), with an empty marker `dev_hdd0/game/＄locks/<serial>_v<version>` (the folder name starts with
+U+FF04, a fullwidth dollar sign). When the hub deletes the game on purpose, prune removes them
+too, in the same run that removes the game's file. Only what a profile declares is removed
+(`[leftovers.<emulator>]`, see
+[Emulator data of deleted games](/warpzone/development/design/profiles/#emulator-data-of-deleted-games)
+in Profiles), and the shipped profiles declare RPCS3 only. The pure decisions and the disk side
+are in `prune_leftovers.py`; `prune.py` gives it the Syncthing answers.
+
+**Which games.** A game file `P` (a path of the record, relative to the library) has its emulator
+data removed only when all of these hold (`prune_leftovers.gone`, pure):
+
+- the record of deleted games lists `P` in an entry that has not expired, read as for rule 4b
+  (`prune.read_record`: in sync with the hub, the same size, parsed whole);
+- `P` matches one of the declaration's `games` patterns (`roms/ps3/*.iso` for RPCS3; matched
+  segment by segment, so `*` never crosses a `/`);
+- Syncthing's `global` for `P` is deleted and is neither ignored nor invalid: as for rule 4b, the
+  record alone never proves the hub no longer has the game;
+- the console no longer holds `P`: nothing is at that path once the run's own deletes are done. A
+  copy that is kept (its content differs from the record, or it could not be deleted) keeps its
+  emulator data too. A report counts the copies its `--apply` would delete as gone.
+
+This covers both ways a deleted game leaves a console: a console that still had the game
+whitelisted receives the deletion from Syncthing, and one that had turned it off deletes the copy
+by rule 4b in the same run. A game that only left a whitelist is not in the record and the hub
+still has it, so its emulator data stays: it may come back. A game removed from the hub by hand is
+not in the record either.
+
+**Where the id comes from.** From the emulator's own index, never from the game file (the
+console's copy is usually gone by then) and never from the hub. The declaration names the index
+(`index`, RPCS3's `~/.config/rpcs3/games.yml`, which maps each serial RPCS3 has seen to the path
+it ran it from) and its format (`index_format`). An id belongs to `P` when the index maps it to
+`<library root>/P`, after `os.path.normpath`, with the root as configured or as resolved. Why
+this and not an id the hub writes into the record:
+
+- The index is what named the emulator's folders, so the id is exactly the one they carry.
+- It needs nothing from the hub: a record written by any hub version works, and the record's
+  format does not change. The hub could only read the serial from the image in the trash (the
+  catalog keeps none for PS3, which has no DAT), and an older record would have no id at all.
+- A game the emulator never ran is not in its index, and left nothing to remove.
+
+A path the index does not list, an index that is missing or cannot be read, and a path the index
+lists under more than one id (`prune_leftovers.ids_for`) give nothing. The one format is
+`yaml-flat`, the settings layer's handler (`settings_formats`): one `key: value` per line; a key
+whose value spans lines, is nested or is given twice is left out, and a quoted value is unquoted
+strictly (a double-quoted one with the escapes `\\ \" \/ \t \n \r \0 \xNN \uNNNN \UNNNNNNNN` only,
+anything else leaves the key out). Before it is put into a path, an id must fully match the
+declaration's `match` (`[A-Z]{4}\d{5}` for RPCS3) and also `[A-Za-z0-9_-]+`, whatever `match`
+says, so it can never hold a separator, a dot or a wildcard.
+
+**What is removed.** Each `paths` template has `{id}` once, in its last component. The rest is
+the base folder (`~/.cache/rpcs3/cache`), with no placeholder or wildcard, and the last component
+with the id in place is a pattern (`fnmatch.fnmatchcase`; `{id}_v*` for the marker). The
+candidates are the entries of a listing of the base whose name matches, so no name is ever built
+and opened. `prune_leftovers.plan` (pure; it gets the listings, the real paths of the folders and
+what Syncthing tracks) keeps a candidate, listed with its reason, when:
+
+- the base is reached through a symbolic link (its real path is not the declared one, `~`
+  expanded), or the candidate is a link or neither a folder nor a regular file;
+- it is, holds or lies inside a protected folder: every folder of the local Syncthing (the save
+  folders, the BIOS placements) and every save folder and BIOS placement the profile declares,
+  current and previous paths, whether the console syncs them or not, compared by real path. So a
+  save or a trophy is never touched, even when a template points at it.
+- it lies inside a whitelisted folder that this run inspected and holds a path Syncthing tracks
+  there. The library folder is `~/Emulation`, which holds EmuDeck's `storage/`: a candidate there
+  is allowed only when no file below it got a verdict other than "not known to Syncthing" or "the
+  hub does not have it" in the walk of rule 3 (`FolderReport.tracked`), and when it does not hold
+  the folder's root. A whitelisted folder that was not inspected is protected whole.
+
+A folder is removed with everything in it and never through a link: `shutil.rmtree`, which works
+through file descriptors where it can (`shutil.rmtree.avoids_symlink_attacks`); where it cannot,
+nothing is removed. Its size is the sum of the regular files below it, walked without following
+links.
+
+**When.** In the run that handles the record: with `--apply` (by hand or from the timer) after
+the folders' own deletes, as a report otherwise. Not when the library was not inspected (skipped,
+or busy for the timer), and not when the size cap or the half-of-device guard refused the run.
+Nothing is removed while one of the declaration's `process` runs: the run says so and the next
+one tries again, which is not a failure; with no `/proc` to read, it warns and removes nothing.
+No state is kept. Once removed, a path is not found again, so each item goes once; the check
+repeats while the record entry lives (180 days) and costs one read of the index and one listing
+per base.
+
+**Right before each removal** these are checked again, and a failure keeps the item and counts as
+not deleted: the library folder still passes rules 1 and 2, the record file is the version that
+was read (`record_unchanged`), `global` for `P` is still deleted, nothing is at `P`, the index read
+again still maps the id to `P`, the base is still reached through no link, and the item is still
+the same folder or file (device, inode, kind) and not a link. The process check is made once per
+emulator, before its first removal.
+
+**Output and counting.** Per emulator, `<emulator>: N item(s) of M game(s) the hub deleted on
+purpose, <size>`, then each item (`~` for the home folder) with its size, and the kept ones with
+their reason; with `--apply`, `<emulator>: deleted N item(s), <size>`. An unattended run lists
+no item, only the counts (a warning about an item that could not be removed names it, as it does
+for a file). The bytes count for `--max-gib` (the attended cap covers the whole run), but not
+for the half-of-device guard, which compares what a folder would lose with what it holds and these
+are outside every folder, and not for the `--notify-url` payload, which stays per folder. A
+removal that fails or an item that changed is exit `1`, like a file that could not be deleted;
+an item kept by the rules above is listed and is not a failure.
+
+**Limits.**
+
+- For a disc game, `dev_hdd0/game/<serial>/` also holds an update or a DLC installed from a
+  `.pkg`. It goes with the game: the game was deleted on purpose. A PS3 game that is not a disc
+  image (a `.pkg` installed into `dev_hdd0/game/`) is not in scope: `inbox` never places one, so
+  the library and the record never hold one.
+- A game deleted and filed again under another name before a prune run, and not run since: the
+  index still maps the serial to the deleted path, so its data is removed. RPCS3 rebuilds the cache
+  and the installed data on the next start, and an update or DLC installed there must be installed
+  again. Filed again under the same name, the hub drops the path from the record and has the file,
+  so nothing is removed.
+- Saves and trophies (`dev_hdd0/home/<user>/savedata` and `trophy`) are save folders and stay.
 
 ## Unattended runs
 
