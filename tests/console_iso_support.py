@@ -4,6 +4,7 @@ XDVDFS volumes at the offsets real Xbox / Xbox 360 images use. No real game data
 from __future__ import annotations
 
 import struct
+from collections.abc import Sequence
 from pathlib import Path
 
 SECTOR = 2048
@@ -47,8 +48,16 @@ def _iso_dir(records: list[bytes]) -> bytes:
     return body + bytes(-len(body) % SECTOR)
 
 
-def ps3_iso(title_id: str = "BLES00000", title: str = "Test Game", *, sfb: bool = True) -> bytes:
-    """Sectors 0-15 empty, 16 the PVD, 18 root, 19 PS3_GAME, 20 PS3_DISC.SFB, 21 PARAM.SFO."""
+def ps3_iso(
+    title_id: str = "BLES00000",
+    title: str = "Test Game",
+    *,
+    sfb: bool = True,
+    trophies: Sequence[str] = (),
+) -> bytes:
+    """Sectors 0-15 empty, 16 the PVD, 18 root, 19 PS3_GAME, 20 PS3_DISC.SFB, 21 PARAM.SFO.
+    With `trophies`, PS3_GAME also holds TROPDIR (sector 22) with one empty folder per name
+    (sectors 23 on)."""
     param = sfo({"TITLE": title, "TITLE_ID": title_id, "PS3_SYSTEM_VER": "04.8100"})
     dot, dotdot = _iso_record("\x00", 0, 0, True), _iso_record("\x01", 0, 0, True)
     root = _iso_dir(
@@ -59,7 +68,8 @@ def ps3_iso(title_id: str = "BLES00000", title: str = "Test Game", *, sfb: bool 
             *([_iso_record("PS3_DISC.SFB;1", 20, 16, False)] if sfb else []),
         ]
     )
-    game = _iso_dir([dot, dotdot, _iso_record("PARAM.SFO;1", 21, len(param), False)])
+    tropdir = [_iso_record("TROPDIR", 22, SECTOR, True)] if trophies else []
+    game = _iso_dir([dot, dotdot, _iso_record("PARAM.SFO;1", 21, len(param), False), *tropdir])
     pvd = bytearray(SECTOR)
     pvd[0:6] = b"\x01CD001"
     pvd[6] = 1
@@ -67,6 +77,12 @@ def ps3_iso(title_id: str = "BLES00000", title: str = "Test Game", *, sfb: bool 
     pvd[156:190] = _iso_record("\x00", 18, SECTOR, True)[:34]
     image = bytearray(16 * SECTOR) + pvd + bytes(SECTOR) + root + game
     image += b".SFB" + bytes(SECTOR - 4) + param
+    if trophies:
+        image += bytes(-len(image) % SECTOR)
+        image += _iso_dir(
+            [dot, dotdot, *(_iso_record(n, 23 + i, SECTOR, True) for i, n in enumerate(trophies))]
+        )
+        image += b"".join(_iso_dir([dot, dotdot]) for _ in trophies)
     return bytes(image)
 
 
