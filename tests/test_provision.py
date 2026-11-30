@@ -733,7 +733,7 @@ class DeviceTests(DeviceFixture):
             self.assertIn("wz-save-retroarch-saves", local.folders)
             self.assertNotIn("wz-save-dolphin-gc", local.folders)
             self.assertNotIn("wz-songs", local.folders)
-            self.assertEqual(sum("skipped" in w for w in rep.warnings), 36)
+            self.assertEqual(sum("skipped" in w for w in rep.warnings), 37)
 
     def bios_device(self, local, hub, **kwargs):
         self.hub_with_whitelists(hub)

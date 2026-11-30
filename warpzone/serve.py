@@ -314,7 +314,7 @@ class InboxFiles:
 class HubFiles:
     """The hub root's files, read and kept in memory: read again when the size or mtime
     changed, checked at most every `interval` seconds. The whitelists are read on every
-    request, since they decide a write."""
+    request, since they decide a write. `trophy_language` is `[inbox] scrape_language`."""
 
     def __init__(
         self,
@@ -323,6 +323,7 @@ class HubFiles:
         interval: float = CACHE_SECONDS,
         media_seconds: float = MEDIA_SECONDS,
         clock: Callable[[], float] = time.monotonic,
+        trophy_language: str | None = None,
     ) -> None:
         self.root = root
         self.interval = interval
@@ -348,7 +349,9 @@ class HubFiles:
         self._inbox_docs: dict[Path, tuple[tuple[int, int], Any]] = {}
         self._inbox: InboxFiles | None = None
         self._inbox_checked = float("-inf")
-        self.trophies = trophies_store.TrophyStore(root, interval=interval, clock=clock)
+        self.trophies = trophies_store.TrophyStore(
+            root, interval=interval, clock=clock, language=trophy_language
+        )
 
     # ------------------------------------------------------------- the catalog
 
@@ -526,8 +529,9 @@ class HubFiles:
 
     # ------------------------------------------------------------- native trophies
 
-    def trophy_links(self, lib: library_api.Library) -> dict[str, list[dict[str, str]]]:
-        """The catalog games each NPCommID belongs to, from the discs of the library."""
+    def trophy_links(self, lib: library_api.Library) -> trophies.Links:
+        """The catalog games each set belongs to, from the discs and game folders of the
+        library."""
         return self.trophies.links(
             [(s, g) for s in trophies.EMULATORS for g in lib.systems.get(s, {}).values()]
         )
@@ -540,7 +544,7 @@ class HubFiles:
             return []
         linked = self.trophy_links(lib)
         return [
-            trophies.set_detail(s, linked.get(s.npcommid, []))
+            trophies.set_detail(s, trophies.games_of(linked, s))
             for s in self.trophies.sets()
             if s.system == system and s.npcommid in ids
         ]
@@ -881,7 +885,7 @@ class App:
         self.access = access
         self.body_seconds = body_seconds
         self.root = root or Path(cfg.hub.root)
-        self.files = files or HubFiles(self.root)
+        self.files = files or HubFiles(self.root, trophy_language=cfg.inbox.scrape_language)
         self._token = token
         self._client_factory = client_factory
         self.refresher = refresher
@@ -1153,7 +1157,7 @@ class App:
                     raise ApiError("not-found", "no such trophy set")
                 linked = self.files.trophy_links(self.files.library())
                 return json_response(
-                    200, trophies.set_detail(trophy_set, linked.get(trophy_set.npcommid, []))
+                    200, trophies.set_detail(trophy_set, trophies.games_of(linked, trophy_set))
                 )
             case ["trophies", system, npcommid, "icon"]:
                 return self._trophy_icon(system, npcommid, None)

@@ -1238,7 +1238,7 @@
         wall));
   }
 
-  // ----- native trophies (PS3 through RPCS3) -------------------------------------------------
+  // ----- native trophies (PS3 through RPCS3, PS4 through shadPS4) ----------------------------
 
   const GRADES = ['platinum', 'gold', 'silver', 'bronze'];
   const GRADE_LABEL = { platinum: 'Platinum', gold: 'Gold', silver: 'Silver', bronze: 'Bronze' };
@@ -1333,7 +1333,7 @@
     function paint(d) {
       const sets = (d && Array.isArray(d.sets)) ? d.sets : [];
       if (!sets.length) {
-        host.replaceChildren(emptyPanel('No trophies yet', 'A PS3 game played in RPCS3 shows here once the console has synced its trophy folder to the hub.'));
+        host.replaceChildren(emptyPanel('No trophies yet', 'A PS3 game played in RPCS3 or a PS4 game played in shadPS4 shows here once the console has synced its trophy folders to the hub.'));
         return;
       }
       const t = d.total || {};
