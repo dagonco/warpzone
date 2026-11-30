@@ -541,6 +541,26 @@ class PlanTests(unittest.TestCase):
             frozenset({"roms/ps4/games/CUSA00000", "roms/ps4/shortcuts/Example PS4.desktop"}),
         )
 
+    def test_an_arcade_set_goes_with_the_folder_of_its_disks(self) -> None:
+        sf2 = make_game(
+            "mame",
+            "roms/mame/sf2.zip",
+            "sf2",
+            10,
+            extra=[("roms/mame/sf2", "dir", 5 * GIB)],
+        )
+        lib = library([("mame", sf2)])
+        v = views(managed(), managed())
+        plan = plan_changes(body([change("deck", "mame", True, sf2)], v), CFG, lib, v)
+        (dp,) = plan.devices
+        self.assertEqual(dp.bytes_on, 10 + 5 * GIB)
+        self.assertEqual(
+            wl.parse(dp.new_text).includes, frozenset({"roms/mame/sf2.zip", "roms/mame/sf2"})
+        )
+        on = views(managed(includes=["roms/mame/sf2.zip", "roms/mame/sf2"]), managed())
+        plan = plan_changes(body([change("deck", "mame", False, sf2)], on), CFG, lib, on)
+        self.assertEqual(wl.parse(plan.devices[0].new_text).includes, frozenset())
+
     def test_a_game_off_inside_a_system_adds_an_exclusion(self) -> None:
         v = views(managed(["psx"]), managed())
         plan = plan_changes(body([change("deck", "psx", False, EXAMPLE)], v), CFG, LIB, v)

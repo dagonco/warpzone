@@ -340,6 +340,53 @@ DESKTOP = (
 )
 
 
+class MameTests(unittest.TestCase):
+    def test_the_folder_of_a_set_is_a_part_of_its_game_not_games_of_their_own(self) -> None:
+        games = catalog.derive(
+            "mame",
+            listing({"roms/mame/sf2.zip": 10, "roms/mame/sf2/sf2.chd": 5000, "roms/mame/b.zip": 3}),
+        )
+        by = by_primary(games)
+        self.assertEqual(sorted(by), ["roms/mame/b.zip", "roms/mame/sf2.zip"])
+        game = by["roms/mame/sf2.zip"]
+        self.assertEqual(paths(game), ["roms/mame/sf2.zip", "roms/mame/sf2"])
+        self.assertEqual([p.type for p in game.parts], [catalog.FILE, catalog.DIR])
+        self.assertEqual(game.parts[1].files, 1)
+        self.assertEqual(game.size, 5010)
+        self.assertEqual(game.gamelist, "./sf2.zip")
+        self.assertEqual(paths(by["roms/mame/b.zip"]), ["roms/mame/b.zip"])
+
+    def test_a_folder_with_no_zip_of_its_name_keeps_being_walked(self) -> None:
+        games = catalog.derive(
+            "mame",
+            listing(
+                {
+                    "roms/mame/clone.zip": 1,
+                    "roms/mame/parent/disk.chd": 50,
+                    "roms/mame/Other/disk.chd": 60,
+                    "roms/mame/other.zip": 2,
+                }
+            ),
+        )
+        self.assertEqual(
+            sorted(g.primary for g in games),
+            [
+                "roms/mame/Other/disk.chd",
+                "roms/mame/clone.zip",
+                "roms/mame/other.zip",
+                "roms/mame/parent/disk.chd",
+            ],
+        )
+
+    def test_only_mame_pairs_a_folder_with_a_zip(self) -> None:
+        games = catalog.derive(
+            "psx", listing({"roms/psx/Game.zip": 10, "roms/psx/Game/disc.chd": 500})
+        )
+        self.assertEqual(
+            sorted(g.primary for g in games), ["roms/psx/Game.zip", "roms/psx/Game/disc.chd"]
+        )
+
+
 class Ps4Tests(unittest.TestCase):
     def test_a_game_folder_and_the_shortcuts_that_run_it(self) -> None:
         games = catalog.derive(
