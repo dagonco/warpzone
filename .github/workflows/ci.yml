@@ -118,12 +118,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Linux is where devices run: the oldest supported Python and the newest. macOS is
-        # where the inbox and the hub commands run: one Python is enough there.
-        include:
-          - { os: ubuntu-latest, python: "3.11" }
-          - { os: ubuntu-latest, python: "3.14" }
-          - { os: macos-latest, python: "3.14" }
+        # Linux is where devices run: the oldest supported Python and the newest, on every run.
+        # macOS is where the inbox and the hub commands run: one Python, only on the weekly and
+        # manual runs, because its runners can wait long enough to time out a pull request.
+        include: ${{ fromJSON(github.event_name == 'pull_request'
+          && '[{"os":"ubuntu-latest","python":"3.11"},{"os":"ubuntu-latest","python":"3.14"}]'
+          || '[{"os":"ubuntu-latest","python":"3.11"},{"os":"ubuntu-latest","python":"3.14"},{"os":"macos-latest","python":"3.14"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.changes.outputs.python == 'true'
@@ -144,8 +144,8 @@ jobs:
 
   # tests/test_updater_sh.py runs warpzone/data/updater.sh against real git repositories and
   # takes a couple of minutes (more on macOS), so it has a job of its own, in parallel.
-  # Ubuntu runs it with dash as sh (what the devices have) and shellcheck, macOS with the
-  # system sh (bash in POSIX mode), on one Python version.
+  # Ubuntu runs it with dash as sh (what the devices have) and shellcheck, macOS (weekly and
+  # manual runs only) with the system sh (bash in POSIX mode), on one Python version.
   updater:
     needs: changes
     runs-on: ${{ matrix.os }}
@@ -153,11 +153,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            shell: dash
-          - os: macos-latest
-            shell: sh
+        # macOS only on the weekly and manual runs, like the `test` job.
+        include: ${{ fromJSON(github.event_name == 'pull_request'
+          && '[{"os":"ubuntu-latest","shell":"dash"}]'
+          || '[{"os":"ubuntu-latest","shell":"dash"},{"os":"macos-latest","shell":"sh"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.changes.outputs.updater == 'true'
