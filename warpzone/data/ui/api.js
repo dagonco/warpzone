@@ -85,6 +85,12 @@
     mediaUrl: (id, kind) => `/api/v1/games/${encodeURIComponent(id)}/media/${kind}`,
     // The same for a cached RetroAchievements badge; `variant` is 'unlocked' or 'locked'.
     badgeUrl: (badge, variant) => `/api/v1/ra/badges/${encodeURIComponent(badge)}/${variant}`,
+    // Native trophies (read from the trophy folders synced to the hub): every set, and one in full.
+    trophies: () => request('GET', '/api/v1/trophies'),
+    trophySet: (system, npcommid) => request('GET', `/api/v1/trophies/${encodeURIComponent(system)}/${encodeURIComponent(npcommid)}`),
+    // Image URLs of a set's icon and of one trophy's (404 for a hidden trophy not unlocked yet).
+    trophySetIconUrl: (system, npcommid) => `/api/v1/trophies/${encodeURIComponent(system)}/${encodeURIComponent(npcommid)}/icon`,
+    trophyIconUrl: (system, npcommid, id) => `/api/v1/trophies/${encodeURIComponent(system)}/${encodeURIComponent(npcommid)}/icons/${encodeURIComponent(id)}`,
   };
 
   // One human sentence per error code of the design's table, plus the failures with no code.

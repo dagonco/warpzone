@@ -5,7 +5,8 @@ title: "Library UI"
 The library UI is a small web application that runs in a container on the hub. It shows the
 whole catalog (per system, and with a search that groups the versions of one title across
 systems), with the cover, the description and the other data of the ES-DE scrape on the hub,
-a RetroAchievements badge, and the state of each game on each console. It lets the user turn a
+a RetroAchievements badge, the [native trophies](#native-trophies) the consoles earned, and the
+state of each game on each console. It lets the user turn a
 game or a whole system on or off for one console or for all of them. A JSON API serves the
 page and, later, a Decky plugin (a separate project; this page only keeps the API usable for
 it).
@@ -359,6 +360,82 @@ Pure (`ra_data.py`, and the parsers of `ra.py`): the cache files' encoding, fres
 the totals) and `ra_data.summary_view` (the records). I/O (`ra_store.py`, `serve`): the calls,
 the pauses, the downloads and the guarded writes.
 
+## Native trophies
+
+The trophies a console earns in an emulator that keeps the console's own trophy files reach the
+hub through the trophy save folders (see [Profiles](/warpzone/development/design/profiles/)), and the UI
+shows them next to RetroAchievements: a Trophies view, a panel on the game page and a block of
+the home page's records. Today that is the PS3 through RPCS3; shadPS4 (PS4) and Vita3K (PS Vita)
+are added as parsers of their own (see [What is left](#what-is-left)). RetroAchievements hides
+nothing, but a PS3 does: a hidden trophy that is not earned yet shows without its name, its
+detail and its icon.
+
+### What the hub reads
+
+RPCS3 keeps one folder per trophy set, named by its NPCommID (`NPWR00000_00`: four capital
+letters, five digits, `_`, two digits), synced to `saves/rpcs3/trophy/<NPCommID>/` on the hub:
+
+- `TROPCONF.SFM`: the trophy list, UTF-8 XML after a signature comment. The server reads
+  `<title-name>`, `<title-detail>` and each `<trophy>` child of `<trophyconf>`: `id`, `ttype`
+  (`P`, `G`, `S`, `B`: platinum, gold, silver, bronze; anything else is no grade), `hidden`
+  (`yes`) and its `<name>` and `<detail>`. A file over 1 MiB, with a document type, without a
+  `<trophyconf>` or not valid XML is damaged, and its set is left out.
+- `TROPUSR.DAT`: the unlock state, binary, big-endian, in the layout RPCS3 reads
+  (`rpcs3/Loader/TROPUSR.h` and `TROPUSR.cpp`): a 0x30-byte header (magic `0x818F54AD`, a word,
+  the number of tables, a word, 32 reserved bytes), then one 0x20-byte header per table (type,
+  entry size, a word, entry count, a 64-bit offset, 64 reserved bits). Table 4 holds the grades
+  (0x60-byte entries, not read: the list has them). Table 6 holds the state: 0x70-byte entries
+  of type, size, entry id, a word, **trophy id**, **state** (not 0: unlocked), two words,
+  timestamp1, **timestamp2** (the one RPCS3 reports) and 64 reserved bytes. A file RPCS3 would
+  not load (another magic, a table that does not fit, over 1 MiB) counts as no unlock, which is
+  what RPCS3 does with it: it starts a new one. So does a missing file.
+- `ICON0.PNG` (the set's icon) and `TROP<id>.PNG` with a three-digit id (each trophy's).
+
+**Time.** A timestamp is a cellRtc tick: microseconds since 0001-01-01 00:00 UTC
+(`RTC_MAGIC_OFFSET`, 62 135 596 800 000 000, in `rpcs3/Emu/Cell/Modules/cellRtc.h`, is 1970-01-01).
+The API gives a UTC epoch in seconds, `(tick - 62135596800000000) // 1000000`; a tick of 0 or
+one before 1970 is no time (`null`). It is the time of the emulated PS3's clock, which is the
+host's UTC unless RPCS3's console time setting moves it.
+
+**When.** On request, never in the background and never writing anything: the trophy folder is
+listed at most every 5 seconds, and a set is parsed again only when the size or mtime of its
+`TROPCONF.SFM` or `TROPUSR.DAT` changed; otherwise the parsed set is kept in memory. Nothing is
+written below `saves/` (those folders sync to the consoles), not even a cache file. A folder or
+file that is a symbolic link is not read: a set folder must be a real folder whose name is an
+NPCommID, and the files are read like the media (`safe_file` from the hub root, then opened
+without following a final link; see [Media and byte ranges](#media-and-byte-ranges)). A trophy
+folder that is itself a link, or no folder, shows no sets.
+
+### The link to a game
+
+A PS3 disc carries its trophy sets in `PS3_GAME/TROPDIR/<NPCommID>/`, so the link is exact: the
+server reads the folder names of `TROPDIR` from the game's primary part (a `.dec.iso` through
+the ISO9660 directory records `inbox` already reads, a few sectors, never the whole image; a
+`.ps3` folder by listing it) and keeps the NPCommIDs that are well formed. It reads a disc once
+per process and again only when the size or mtime the catalog records for the part changes; the
+result lives in memory, the catalog files do not change. A title is never matched by name (the
+trophy list is in the console's language, the catalog in the dump's): a set no disc of the
+library carries is still shown, with the title of its `TROPCONF.SFM` and no game. Two games
+whose discs carry the same set (two regions) both link to it.
+
+Pure (`trophies.py`): the two parsers, the tick conversion, the NPCommIDs of a disc, the links,
+which icons may be shown and the answers. I/O (`trophies_store.py`): the listing, the reads with
+their cache, the disc reads and the icons; `inbox_console_iso.ps3_trophy_folders` reads a disc.
+
+### What is left
+
+- **PS4 (shadPS4):** the hub has `saves/shadps4/trophy/<NPCommID>.xml`, the unlock state only.
+  The names, details and icons are in the game's trophy file, which shadPS4 decrypts with the
+  trophy key into `~/.local/share/shadPS4/trophy/<NPCommID>/` on each console and which is not
+  synced. A reader needs either that list on the hub or the hub decrypting the game's own file.
+- **PS Vita (Vita3K):** the hub has `saves/vita3k/trophy/conf/<NPCommID>/` (`TROP.SFM` and its
+  `TROP_xx.SFM` translations, icons) and `saves/vita3k/trophy/data/<NPCommID>/` (Vita3K's unlock
+  file, whose layout is read from Vita3K's source first). The link to a game is the NPCommID
+  of the installed app's `sce_sys/trophy/` folder.
+
+Each is a parser in `trophies.py` that ends in the same `TrophySet` and an entry in
+`trophies.EMULATORS`; the endpoints and the page stay as they are.
+
 ## Metadata and media
 
 The UI reads the ES-DE scrape that is already on the hub, read-only (the one exception is a
@@ -508,9 +585,10 @@ when the game was last played, its play time and its achievements, and "Because 
 with the genres, developer and year it shares with X; each is hidden when empty), the systems with
   their coverage per console, the newest games and, at the very end and with little weight, a
   records panel: the RetroAchievements points, games played, beaten and mastered and the
-  achievements unlocked (from `/api/v1/ra/summary`), the share unlocked per system, and the most
+  achievements unlocked (from `/api/v1/ra/summary`), the share unlocked per system, the native
+  trophies earned per grade with a link to the Trophies view (from `/api/v1/trophies`), and the most
   played games (from the `play` totals of the system lists). Each part is absent when its data
-  is: no play history, no `[ra] user`, nothing downloaded yet.
+  is: no play history, no `[ra] user`, nothing downloaded yet, no trophy set on the hub.
 - **System:** the game grid with an insert or eject switch per console on each tile (and, from
   the `play` totals and `region` of the list, a star for a favourite, a mark with the number of
   plays and a region chip), and a
@@ -534,7 +612,11 @@ with the genres, developer and year it shares with X; each is hidden when empty)
   known: with `available: false` it says the list is not downloaded and shows the totals; with
   `progress: null` it lists the achievements without marking any; with `dates: false` it shows
   the counts from the summary and leaves the tiles unmarked. The filter (all, unlocked, locked)
-  exists only when the dates are known, and a long list shows the first 48 until asked. At the
+  exists only when the dates are known, and a long list shows the first 48 until asked. Then a
+  Trophies panel for each [trophy set](#trophies) the game's disc carries, built like the
+  achievements wall: the earned count and a bar, a chip per grade (earned of total), the filter
+  (all, earned, locked) and a tile per trophy with its icon, name, detail, grade and the day it
+  was earned; a hidden trophy not earned yet is a tile that says so, without an icon. At the
   very end, set apart, a "Delete from the hub" button opens the
   [deletion dialog](#the-dry-run-and-the-confirmation).
 - **Trash:** reached from the header, from `GET /api/v1/trash`: one row per entry (title,
@@ -546,6 +628,13 @@ with the genres, developer and year it shares with X; each is hidden when empty)
   restore), and below them the consoles that still
   have whitelist lines of deleted games, with what they wait for (see
   [The trash](#the-trash)).
+- **Trophies:** reached from the side rail and from the home page's records, from
+  `GET /api/v1/trophies`: the totals with their chips per grade, then one row per set (its icon,
+  title, system, the library games that carry it or a note that none does, the chips, the
+  earned count and a bar, how long ago the last trophy came), the latest first. A row opens the
+  set's page (`#/trophies/<system>/<npcommid>`, from `GET /api/v1/trophies/{system}/{npcommid}`):
+  its title and detail, links to its games, and the same Trophies panel as the game page. With
+  no set it says how trophies reach the hub.
 - **Search:** results grouped by title key across systems, with the same per-console switches.
 - **Play queue:** an "Up next" section on the home page, a "Play queue" panel on the game page
   and a "Queued" mark on the tiles and search rows of queued games, all from
@@ -1531,6 +1620,10 @@ service token and sends its bearer next to it.
 | `GET /api/v1/search?q=...` | games whose title key matches, grouped by key |
 | `GET /api/v1/ra/summary` | the library's RetroAchievements games and the user's [progress](#achievements) in them, per system and in all |
 | `GET /api/v1/ra/badges/{badge}/{variant}` | a cached RA badge image (`variant` is `unlocked` or `locked`), or `404` |
+| `GET /api/v1/trophies` | every [native trophy](#trophies) set on the hub, the latest unlock first, and the totals |
+| `GET /api/v1/trophies/{system}/{npcommid}` | one trophy set with its list, or `404` |
+| `GET /api/v1/trophies/{system}/{npcommid}/icon` | the set's icon (`image/png`), or `404` |
+| `GET /api/v1/trophies/{system}/{npcommid}/icons/{trophy}` | one trophy's icon, or `404` (also for a hidden trophy not earned) |
 | `GET /api/v1/recent?limit=N` | the games played most recently on any device, newest first |
 | `GET /api/v1/recommendations` | the [Unfinished](#recommendations) shelf and the "Because you play" shelf of the home page |
 | `GET /api/v1/progress` | the [progress state](#progress) of each device |
@@ -1625,7 +1718,9 @@ false}}}`, where `state` is `all`, `some` or `none` of the games turned on, `uns
 `GET /api/v1/games/{id}` adds `parts` (path, type, size), `dat`, `meta` (the gamelist fields
 above), `media` (the kinds that exist), `ra` (`{"state", "achievements", "points", "url"}` as
 known), `achievements` ([below](#achievements)), `versions` (the other games with the same title
-key: id, system, title) and `saves` (see [Saves per game](#saves-per-game)).
+key: id, system, title), `saves` (see [Saves per game](#saves-per-game)) and `trophies` (the
+[trophy sets](#trophies) its disc carries that the hub holds, each in full; `[]` for every other
+game).
 
 Play statistics come from the ledgers in `frontend/play-state/*.jsonl` (see [Play
 state](/warpzone/development/design/play-state/)), read again when a file changed (checked at
@@ -1805,6 +1900,48 @@ are. The systems are in name order, and only systems with such games appear.
 max-age=86400`, under the same authentication as the rest, or `404 not-found` for a name that is
 not a badge name, another variant or an image not downloaded.
 
+#### Trophies
+
+The native trophies (see [Native trophies](#native-trophies)). `GET /api/v1/trophies`:
+
+```json
+{"total": {"sets": 2, "count": 59, "earned": 1, "last": 1796054231,
+           "grades": {"platinum": {"total": 1, "earned": 0}, "gold": {"total": 5, "earned": 0},
+                      "silver": {"total": 8, "earned": 0}, "bronze": {"total": 45, "earned": 1}}},
+ "sets": [{"system": "ps3", "npcommid": "NPWR00000_00", "title": "Example Game",
+           "games": [{"id": "5d0c1f3a9b2e7c48", "system": "ps3", "title": "Example Game (Europe)"}],
+           "count": 44, "earned": 1, "last": 1796054231,
+           "grades": {"platinum": {"total": 1, "earned": 0}, "gold": {"total": 4, "earned": 0},
+                      "silver": {"total": 7, "earned": 0}, "bronze": {"total": 32, "earned": 1}}}]}
+```
+
+`system` is the catalog system the set belongs to (`ps3`), `title` the set's `<title-name>`
+(the NPCommID when it has none), `games` the catalog games whose disc carries it (empty when
+none does), `count` and `earned` its trophies, `grades` the same per grade (all four keys,
+always), and `last` the UTC epoch of its latest unlock (`null`: none, or none with a time). The
+sets are in order of `last`, newest first, then those with none by title, system and NPCommID.
+A hub with no set answers `"sets": []` and zero totals.
+
+`GET /api/v1/trophies/{system}/{npcommid}` answers one set: the fields above, `detail` (its
+`<title-detail>`) and `list`, in id order:
+
+```json
+{"id": 39, "grade": "bronze", "hidden": false, "name": "Example Trophy",
+ "detail": "Do the example thing.", "unlocked": true, "time": 1796054231}
+```
+
+`grade` is `platinum`, `gold`, `silver`, `bronze` or `null`; `time` is the unlock's UTC epoch
+(`null` when locked, or unlocked with no time). A trophy that is `hidden` and not `unlocked` has
+`"name": null` and `"detail": null`. A system without a trophy reader, an NPCommID that is not
+well formed (checked before the disk is touched) or a set the hub does not hold is
+`404 not-found`.
+
+The icons answer `image/png` with `Cache-Control: private, max-age=3600`: `.../icon` is the
+set's `ICON0.PNG` and `.../icons/{trophy}` is `TROP<trophy>.PNG` (`trophy` is the id in
+digits). The file name is built by the server, never taken from the request. An icon is `404`
+when the set is not there, the trophy is not in its list, it is hidden and not earned, the file
+is missing, a link, over 1 MiB or not a PNG (it must start with the PNG signature).
+
 `GET /api/v1/search?q=metal+gear`: the query goes through the same normalization as a title
 (without step 1); a game matches when each word of the query is a prefix of a word of its key or
 of its gamelist `<name>`, normalized the same way. The name finds a game whose file name the
@@ -1905,6 +2042,9 @@ link below `frontend/media/` as hostile:
   either. It still reads the file with a plain `read_bytes` (the UI folder is part of the
   installation, not a synced folder). The badge route checks `is_symlink` on the file only and its
   folder is the hub's own `ra/badges/`, which is not synced.
+- The trophy routes read below `saves/`, which the consoles sync both ways, so they use the same
+  `safe_file` with the hub root as root and `open_regular`, and list the set folders without
+  following a link (see [Native trophies](#native-trophies)).
 
 The backup endpoints (see [History and restore](#history-and-restore)):
 
@@ -2033,7 +2173,7 @@ an error about the trash carries `entry`, `has-dependants` carries `dependants`,
 | 400 | `bad-request` | malformed JSON, a body over 64 KiB, an unknown key, a wrong type |
 | 401 | `unauthorized` | no session cookie or bearer token, or a wrong one |
 | 403 | `bad-origin` | a cookie-authenticated write from another origin |
-| 404 | `not-found` | an unknown device, system, game, media kind, trash entry or route, or a method other than `GET`, `HEAD` and `POST` |
+| 404 | `not-found` | an unknown device, system, game, media kind, trash entry, trophy set or icon, or route, or a method other than `GET`, `HEAD` and `POST` |
 | 409 | `not-managed` | the device's whitelist needs `warpzone whitelist migrate` |
 | 409 | `covered` | a part stays off under an exclusion of a parent folder |
 | 409 | `cannot-apply` | the change would not reach its state or would change other games |
@@ -2216,7 +2356,8 @@ network:
 - **Pure:** `catalog.derive`, `catalog.system_roots`, `catalog.title_key`, `catalog.search`,
   `catalog.ra_state`, the catalog's JSON encoding and merge; `recommend` (the two shelves' rules);
   `ra_data` (the achievement
-  cache's encoding, `game_view`, `summary_view`) and the parsers of `ra.py`; `whitelist.escape`, `unescape`,
+  cache's encoding, `game_view`, `summary_view`) and the parsers of `ra.py`; `trophies` (the
+  RPCS3 parsers, the tick conversion, the disc's NPCommIDs, the links and the trophy answers); `whitelist.escape`, `unescape`,
   `parse`, `parse_hand`, `render`, `normalize`, `apply`, `decide`, `decide_lines`, `effect`,
   `unsupported` and the migration's classification; `whitelist_history` (backup names, the
   comparison of two files, the diff, what a restore refuses and warns about); `queue` (the play queue's schema,
@@ -2240,7 +2381,7 @@ network:
   `queue_store` (the queue file: reading with a stamp, backups, the guarded write),
   `whitelist_store` (reading with a stamp, backups, the guarded write, the hub
   scan, the migration's walk, the restore), `saves_index.scan` and `SavesCache` (the listing of `saves/` and its
-  60-second cache), `trash_store` (the listing for a plan, the moves and their rollback, the
+  60-second cache), `trophies_store` (the trophy folders, their cache, the icons and the disc reads), `trash_store` (the listing for a plan, the moves and their rollback, the
   manifest, cleanups and record files, the restore, the purge, the questions to the hub for the
   cleanup), `serve` (sockets, sessions, the locks, the background runs, the caches).
 

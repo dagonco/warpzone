@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- The library UI shows the PS3 trophies earned in RPCS3, read from the trophy folders that already sync to the hub (`saves/rpcs3/trophy`): a new **Trophies** view with every game's trophies earned per grade and the latest first, a Trophies panel on a PS3 game's page, and a block in the home page's records. A hidden trophy shows without its name until it is earned. A trophy list is linked to a game through the `PS3_GAME/TROPDIR` folder of its disc; a list whose game is not in the library still shows. The server only reads those folders, and the new endpoints are `GET /api/v1/trophies`, `GET /api/v1/trophies/{system}/{npcommid}` and the icons below it. See [Trophies in the UI](https://dagonco.github.io/warpzone/setup/hub-container/#trophies-in-the-ui).
 - On SteamOS with EmuDeck, shadPS4's trophy unlocks (`home/1000/trophy`) sync like its saves, in `saves/shadps4/trophy` on the hub (a new `wz-save-shadps4-trophy` folder). They need the trophy key from `library/bios/shadps4/keys.json`. Run `warpzone provision hub` and then `warpzone provision device <name>` to start it.
 
 ### Fixed

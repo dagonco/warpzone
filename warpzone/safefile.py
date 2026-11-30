@@ -1,4 +1,5 @@
-"""Safe writes: atomic replacement, stamps, the guarded edit and the JSON cache.
+"""Safe writes: atomic replacement, stamps, the guarded edit and the JSON cache; and the reads
+of a synced folder that follow no link (`safe_file`, `open_regular`, `read_regular`).
 
 Everything that writes a file warpzone does not fully own goes through here. Nothing in this
 module touches the network or Syncthing. See "Device state" in
@@ -16,7 +17,7 @@ import stat as stat_mod
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 TMP_SUFFIX = ".wz-tmp"
 
@@ -188,3 +189,53 @@ def write_json_cache(path: Path, value: object) -> None:
         os.replace(tmp, path)
     except OSError:
         pass
+
+
+def safe_file(root: Path, base: Path, parts: tuple[str, ...]) -> Path | None:
+    """`base` (a folder below `root`) joined with `parts`, when that is a regular file and no
+    symbolic link lies anywhere between `root` and the file; else None. The returned path is
+    the resolved one; open it with `open_regular`. See "Symbolic links in the media folder" in
+    development/design/library-ui.md."""
+    real_root = os.path.realpath(root)
+    try:
+        below = base.relative_to(root)
+    except ValueError:
+        return None
+    wanted = os.path.join(real_root, *below.parts, *parts)
+    if not wanted.startswith(real_root + os.sep) or os.path.realpath(wanted) != wanted:
+        return None
+    return Path(wanted) if os.path.isfile(wanted) else None
+
+
+def open_regular(path: Path) -> tuple[BinaryIO, int] | None:
+    """The file open for reading and its size (that of the open file), or None when `path` is
+    not a regular file or its last component is a link. It narrows the gap after `safe_file`,
+    it does not close it (see "Symbolic links in the media folder")."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    except OSError:
+        return None
+    try:
+        info = os.fstat(fd)
+        if not stat_mod.S_ISREG(info.st_mode):
+            os.close(fd)
+            return None
+        return os.fdopen(fd, "rb"), info.st_size
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def read_regular(path: Path, limit: int) -> str | None:
+    """The text of a regular file of at most `limit` bytes, read without following a final link
+    or waiting on a named pipe; None for anything else or when it cannot be read."""
+    try:
+        opened = open_regular(path)
+        if opened is None:
+            return None
+        with opened[0] as handle:
+            if opened[1] > limit:
+                return None
+            return handle.read(limit + 1).decode("utf-8", errors="replace")
+    except OSError:
+        return None

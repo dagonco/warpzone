@@ -49,6 +49,8 @@ from warpzone import (
     trash,
     trash_run,
     trash_store,
+    trophies,
+    trophies_store,
 )
 from warpzone import whitelist_store as store
 from warpzone.access_keys import AccessGate
@@ -62,6 +64,7 @@ from warpzone.inbox_unattended import (
     parse_state,
 )
 from warpzone.library_api import ApiError
+from warpzone.safefile import open_regular, read_regular, safe_file
 from warpzone.syncthing import Client, SyncthingError
 
 TOKEN_ENV = "WARPZONE_UI_TOKEN"
@@ -345,6 +348,7 @@ class HubFiles:
         self._inbox_docs: dict[Path, tuple[tuple[int, int], Any]] = {}
         self._inbox: InboxFiles | None = None
         self._inbox_checked = float("-inf")
+        self.trophies = trophies_store.TrophyStore(root, interval=interval, clock=clock)
 
     # ------------------------------------------------------------- the catalog
 
@@ -520,6 +524,27 @@ class HubFiles:
             return saves_index.saves_response(saves_index.GameSaves())
         return self._saves.game(lib, found[0], found[1].primary, found[1].serials)
 
+    # ------------------------------------------------------------- native trophies
+
+    def trophy_links(self, lib: library_api.Library) -> dict[str, list[dict[str, str]]]:
+        """The catalog games each NPCommID belongs to, from the discs of the library."""
+        return self.trophies.links(
+            [(s, g) for s in trophies.EMULATORS for g in lib.systems.get(s, {}).values()]
+        )
+
+    def game_trophies(self, lib: library_api.Library, game_id: str) -> list[dict[str, Any]]:
+        """`trophies` of a game: each set its disc carries that the hub holds, in full."""
+        system, game = lib.by_id[game_id]
+        ids = self.trophies.disc_ids(system, game)
+        if not ids:
+            return []
+        linked = self.trophy_links(lib)
+        return [
+            trophies.set_detail(s, linked.get(s.npcommid, []))
+            for s in self.trophies.sets()
+            if s.system == system and s.npcommid in ids
+        ]
+
     def media_path(self, system: str, kind: str, name: str) -> Path | None:
         """The image file, or None when it is not a regular file inside its kind's folder
         (`safe_file`)."""
@@ -675,56 +700,6 @@ class HubFiles:
             return os.listdir(store.backups_dir(self.root, device))
         except OSError:
             return []
-
-
-def safe_file(root: Path, base: Path, parts: tuple[str, ...]) -> Path | None:
-    """`base` (a folder below `root`) joined with `parts`, when that is a regular file and no
-    symbolic link lies anywhere between `root` and the file; else None. The returned path is
-    the resolved one; open it with `open_regular`. See "Symbolic links in the media folder" in
-    development/design/library-ui.md."""
-    real_root = os.path.realpath(root)
-    try:
-        below = base.relative_to(root)
-    except ValueError:
-        return None
-    wanted = os.path.join(real_root, *below.parts, *parts)
-    if not wanted.startswith(real_root + os.sep) or os.path.realpath(wanted) != wanted:
-        return None
-    return Path(wanted) if os.path.isfile(wanted) else None
-
-
-def open_regular(path: Path) -> tuple[BinaryIO, int] | None:
-    """The file open for reading and its size (that of the open file), or None when `path` is
-    not a regular file or its last component is a link. It narrows the gap after `safe_file`,
-    it does not close it (see "Symbolic links in the media folder")."""
-    try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
-    except OSError:
-        return None
-    try:
-        info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode):
-            os.close(fd)
-            return None
-        return os.fdopen(fd, "rb"), info.st_size
-    except BaseException:
-        os.close(fd)
-        raise
-
-
-def read_regular(path: Path, limit: int) -> str | None:
-    """The text of a regular file of at most `limit` bytes, read without following a final link
-    or waiting on a named pipe; None for anything else or when it cannot be read."""
-    try:
-        opened = open_regular(path)
-        if opened is None:
-            return None
-        with opened[0] as handle:
-            if opened[1] > limit:
-                return None
-            return handle.read(limit + 1).decode("utf-8", errors="replace")
-    except OSError:
-        return None
 
 
 # --------------------------------------------------------------------------- background runs
@@ -1122,6 +1097,7 @@ class App:
                 )
                 game["play"] = library_api.game_play(self._play_index(), *lib.by_id[game_id])
                 game["saves"] = self.files.game_saves(lib, game_id)
+                game["trophies"] = self.files.game_trophies(lib, game_id)
                 return json_response(200, game)
             case ["recent"]:
                 limit = library_api.parse_limit(request.query.get("limit"))
@@ -1163,6 +1139,28 @@ class App:
                 )
             case ["ra", "badges", name, variant]:
                 return self._badge(name, variant)
+            case ["trophies"]:
+                lib = self.files.library()
+                return json_response(
+                    200,
+                    trophies.summary_response(
+                        self.files.trophies.sets(), self.files.trophy_links(lib)
+                    ),
+                )
+            case ["trophies", system, npcommid]:
+                trophy_set = self.files.trophies.find(system, npcommid)
+                if trophy_set is None:
+                    raise ApiError("not-found", "no such trophy set")
+                linked = self.files.trophy_links(self.files.library())
+                return json_response(
+                    200, trophies.set_detail(trophy_set, linked.get(trophy_set.npcommid, []))
+                )
+            case ["trophies", system, npcommid, "icon"]:
+                return self._trophy_icon(system, npcommid, None)
+            case ["trophies", system, npcommid, "icons", number]:
+                if not number.isdigit() or len(number) > 4:
+                    raise ApiError("not-found", "the icon is not available")
+                return self._trophy_icon(system, npcommid, int(number))
             case ["progress"]:
                 return json_response(200, self._progress_entries())
             case ["catalog"]:
@@ -1284,6 +1282,12 @@ class App:
         except OSError:
             raise ApiError("not-found", "the badge is not available") from None
         return Response(200, data, "image/png", [("Cache-Control", "private, max-age=86400")])
+
+    def _trophy_icon(self, system: str, npcommid: str, trophy: int | None) -> Response:
+        data = self.files.trophies.icon(system, npcommid, trophy)
+        if data is None:
+            raise ApiError("not-found", "the icon is not available")
+        return Response(200, data, "image/png", [("Cache-Control", "private, max-age=3600")])
 
     def _static(self, request: Request, path: str) -> Response:
         if request.method not in ("GET", "HEAD"):
