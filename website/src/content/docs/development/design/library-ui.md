@@ -365,9 +365,8 @@ the pauses, the downloads and the guarded writes.
 The trophies a console earns in an emulator that keeps the console's own trophy files reach the
 hub through the trophy save folders (see [Profiles](/warpzone/development/design/profiles/)), and the UI
 shows them next to RetroAchievements: a Trophies view, a panel on the game page and a block of
-the home page's records. Today that is the PS3 through RPCS3 and the PS4 through shadPS4; Vita3K
-(PS Vita) is added as a parser of its own (see [What is left](#what-is-left)). RetroAchievements
-hides nothing, but a PlayStation does: a hidden trophy that is not earned yet shows without its
+the home page's records: the PS3 through RPCS3, the PS4 through shadPS4 and the PS Vita through
+Vita3K, each read by a parser of its own that ends in the same set. RetroAchievements hides nothing, but a PlayStation does: a hidden trophy that is not earned yet shows without its
 name, its detail and its icon.
 
 ### What the hub reads
@@ -429,10 +428,42 @@ A set is shown when its list is on the hub: an unlock file whose list is missing
 language files are all damaged, shows nothing (the list reaches the hub from any console that
 started the game with the trophy key). A list with no unlock file is a set with nothing earned.
 
+**PS Vita (Vita3K).** Vita3K keeps the whole trophy folder of user 00, which the profile already
+syncs to `saves/vita3k/trophy/` on the hub (see [Profiles](/warpzone/development/design/profiles/)).
+When a game first creates its trophy context, Vita3K copies every file of the game's
+`sce_sys/trophy/<NPCommID>/TROPHY.TRP` to `conf/<NPCommID>/` and keeps the unlocks in
+`data/<NPCommID>/TROPUSR.DAT` (`create_trophy_context` and `install_trophy_conf` in
+`vita3k/np/src/trophy/context.cpp`). The server reads them as Vita3K's own trophy collection does
+(`load_collection` in `vita3k/np/src/trophy/collection.cpp`):
+
+- `conf/<NPCommID>/TROP.SFM` and one `TROP_<nn>.SFM` per PS Vita system language: the same
+  `<trophyconf>` schema as `TROPCONF.SFM`, read the same way, with `<title-name>`,
+  `<title-detail>` and each trophy's `id`, `ttype`, `hidden`, `<name>` and `<detail>`; Vita3K
+  takes the grade and the hidden flag from this file too. `TROPCONF.SFM` (no names) is not read.
+- `data/<NPCommID>/TROPUSR.DAT`: not RPCS3's format but Vita3K's own dump of its trophy context
+  (`save_trophy_progress_file` and `load_trophy_progress_file` in `context.cpp`, the fields in
+  `vita3k/np/include/np/trophy/context.h`), 1648 bytes in the host's byte order (little-endian on
+  every host Vita3K runs on): the magic `0x12D5819A`, 128 unlock bits as four 32-bit words
+  (trophy `id` is bit `id & 31` of word `id >> 5`), 128 hidden bits the same way, the group
+  count, the trophy count, the platinum id, 16 trophy counts per group, then 128 64-bit
+  timestamps (at offset 0x70, indexed by trophy id) and 128 32-bit grades. A trophy is unlocked
+  when its bit is set; its timestamp is `std::time` at the unlock, Unix seconds from the host
+  clock (0 is no time). A shorter file, another magic or over 1 MiB is no unlock, as Vita3K
+  then shows every trophy locked, and so is a missing file.
+- `conf/<NPCommID>/ICON0.PNG` (the set's icon) and `TROP<id>.PNG` with a three-digit id.
+
+The language rule is the PS4's with Vita3K's names: a PS Vita numbers its system languages 0 to
+19 as a PS4 does (`SceSystemParamLang` in `vita3k/util/include/util/system.h`), so `es` reads
+`TROP_03.SFM`, then `TROP.SFM`; a language only a PS4 has (`cz`, `hu`, `sk`) reads `TROP.SFM`.
+Unset, it is `TROP_01.SFM`, Vita3K's default `sys-lang` (`vita3k/config/include/config/config.h`),
+then `TROP.SFM`. A set is a real folder in `conf/` named by its NPCommID; an unlock file without
+its `conf/` folder shows nothing.
+
 **When.** On request, never in the background and never writing anything: the trophy folder is
 listed at most every 5 seconds, and a set is parsed again only when the size or mtime of one of
 its files changed (`TROPCONF.SFM` or `TROPUSR.DAT`; for a PS4 set `TROPCONF.XML`, the language
-files of the rule above and the unlock file); otherwise the parsed set is kept in memory. Nothing is
+files of the rule above and the unlock file; for a PS Vita set its language files and
+`TROPUSR.DAT`); otherwise the parsed set is kept in memory. Nothing is
 written below `saves/` (those folders sync to the consoles), not even a cache file. A folder or
 file that is a symbolic link is not read: a set folder must be a real folder whose name is an
 NPCommID, and the files are read like the media (`safe_file` from the hub root, then opened
@@ -447,8 +478,8 @@ the ISO9660 directory records `inbox` already reads, a few sectors, never the wh
 `.ps3` folder by listing it) and keeps the NPCommIDs that are well formed. It reads a disc once
 per process and again only when the size or mtime the catalog records for the part changes; the
 result lives in memory, the catalog files do not change. A title is never matched by name (the
-trophy list is in the console's language, the catalog in the dump's): a set no disc of the
-library carries is still shown, with the title of its `TROPCONF.SFM` and no game. Two games
+trophy list is in the console's language, the catalog in the dump's): a set no game of the
+library carries is still shown, with the title of its list and no game. Two games
 whose discs carry the same set (two regions) both link to it.
 
 A PS4 game (`roms/ps4/games/<CUSA>/`) names its sets in `sce_sys/npbind.dat`, read as shadPS4
@@ -458,22 +489,22 @@ bytes), then per entry four records of a 16-bit type, a 16-bit size and that man
 first is the NPCommID), followed by 0x98 bytes of padding. The well-formed NPCommIDs are kept;
 another magic, a record that does not fit or a file over 1 MiB is none. It is read and kept like
 the PS3 disc, by the size and mtime the catalog records for the game folder. A `.pkg` filed
-without being extracted has no link. A set links only to games of its own system: a PS3 set and
-a PS4 set with the same NPCommID are two sets, each with its own games.
+without being extracted has no link.
 
-Pure (`trophies.py`): the parsers, the tick conversion, the language rule, the NPCommIDs of a disc
-and of an `npbind.dat`, the links, which icons may be shown and the answers. I/O
-(`trophies_store.py`): the listing, the reads with their cache, the disc and `npbind.dat` reads
-and the icons; `inbox_console_iso.ps3_trophy_folders` reads a disc.
+A PS Vita app (`roms/psvita/app/<TITLEID>/`) carries its sets in `sce_sys/trophy/<NPCommID>/`,
+the folder Vita3K opens `TROPHY.TRP` from (`create_trophy_context` in `context.cpp`), so the
+link is exact without reading the file: the server lists the real folders (not links) of the
+app's `sce_sys/trophy/` and keeps the well-formed NPCommIDs (a NAS's `@eaDir` is not one). It
+is read and kept like the PS4 game folder.
 
-### What is left
+A set links only to games of its own system: a PS3 set and a PS4 set with the same NPCommID are
+two sets, each with its own games.
 
-- **PS Vita (Vita3K):** the hub has `saves/vita3k/trophy/conf/<NPCommID>/` (`TROP.SFM` and its
-  `TROP_xx.SFM` translations, icons) and `saves/vita3k/trophy/data/<NPCommID>/` (Vita3K's unlock
-  file, whose layout is read from Vita3K's source first). The link to a game is the NPCommID
-  of the installed app's `sce_sys/trophy/` folder.
-
-It is a parser in `trophies.py` that ends in the same `TrophySet` and an entry in
+Pure (`trophies.py`): the parsers, the tick conversion, the language rules, the NPCommIDs of a
+disc and of an `npbind.dat`, the links, which icons may be shown and the answers. I/O
+(`trophies_store.py`): the listing, the reads with their cache, the disc, `npbind.dat` and Vita
+app reads and the icons; `inbox_console_iso.ps3_trophy_folders` reads a disc. Another emulator
+is a parser in `trophies.py` that ends in the same `TrophySet` and an entry in
 `trophies.EMULATORS`; the endpoints and the page stay as they are.
 
 ## Metadata and media
@@ -653,7 +684,7 @@ with the genres, developer and year it shares with X; each is hidden when empty)
   `progress: null` it lists the achievements without marking any; with `dates: false` it shows
   the counts from the summary and leaves the tiles unmarked. The filter (all, unlocked, locked)
   exists only when the dates are known, and a long list shows the first 48 until asked. Then a
-  Trophies panel for each [trophy set](#trophies) the game carries (a PS3 disc, a PS4 game), built like the
+  Trophies panel for each [trophy set](#trophies) the game carries (a PS3 disc, a PS4 game, a PS Vita app), built like the
   achievements wall: the earned count and a bar, a chip per grade (earned of total), the filter
   (all, earned, locked) and a tile per trophy with its icon, name, detail, grade and the day it
   was earned; a hidden trophy not earned yet is a tile that says so, without an icon. At the
@@ -1759,7 +1790,7 @@ false}}}`, where `state` is `all`, `some` or `none` of the games turned on, `uns
 above), `media` (the kinds that exist), `ra` (`{"state", "achievements", "points", "url"}` as
 known), `achievements` ([below](#achievements)), `versions` (the other games with the same title
 key: id, system, title), `saves` (see [Saves per game](#saves-per-game)) and `trophies` (the
-[trophy sets](#trophies) its PS3 disc or PS4 `npbind.dat` carries that the hub holds, each in
+[trophy sets](#trophies) its PS3 disc, PS4 `npbind.dat` or PS Vita `sce_sys/trophy/` carries that the hub holds, each in
 full; `[]` for every other game).
 
 Play statistics come from the ledgers in `frontend/play-state/*.jsonl` (see [Play
@@ -2397,7 +2428,7 @@ network:
   `catalog.ra_state`, the catalog's JSON encoding and merge; `recommend` (the two shelves' rules);
   `ra_data` (the achievement
   cache's encoding, `game_view`, `summary_view`) and the parsers of `ra.py`; `trophies` (the
-  RPCS3 and shadPS4 parsers, the tick conversion, the language rule, the NPCommIDs of a disc and of an `npbind.dat`, the links and the trophy answers); `whitelist.escape`, `unescape`,
+  RPCS3, shadPS4 and Vita3K parsers, the tick conversion, the language rules, the NPCommIDs of a disc and of an `npbind.dat`, the links and the trophy answers); `whitelist.escape`, `unescape`,
   `parse`, `parse_hand`, `render`, `normalize`, `apply`, `decide`, `decide_lines`, `effect`,
   `unsupported` and the migration's classification; `whitelist_history` (backup names, the
   comparison of two files, the diff, what a restore refuses and warns about); `queue` (the play queue's schema,
@@ -2421,7 +2452,7 @@ network:
   `queue_store` (the queue file: reading with a stamp, backups, the guarded write),
   `whitelist_store` (reading with a stamp, backups, the guarded write, the hub
   scan, the migration's walk, the restore), `saves_index.scan` and `SavesCache` (the listing of `saves/` and its
-  60-second cache), `trophies_store` (the trophy folders, their cache, the icons and the disc and `npbind.dat` reads), `trash_store` (the listing for a plan, the moves and their rollback, the
+  60-second cache), `trophies_store` (the trophy folders, their cache, the icons and the disc, `npbind.dat` and Vita app reads), `trash_store` (the listing for a plan, the moves and their rollback, the
   manifest, cleanups and record files, the restore, the purge, the questions to the hub for the
   cleanup), `serve` (sockets, sessions, the locks, the background runs, the caches).
 
