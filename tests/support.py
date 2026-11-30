@@ -8,6 +8,8 @@ import socketserver
 import ssl
 import threading
 import time
+import unittest
+import urllib.error
 from collections.abc import Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -81,6 +83,14 @@ def stub_self_update() -> None:
     patcher = mock.patch.object(provision_device, "ensure_self_update")
     patcher.start()
     addModuleCleanup(patcher.stop)
+
+
+def http_error(case: unittest.TestCase, url: str, code: int, msg: str) -> urllib.error.HTTPError:
+    """An HTTPError closed when `case` ends: one left open is a temporary file that warns
+    (ResourceWarning) whenever it is collected, which can land in another test's stderr."""
+    error = urllib.error.HTTPError(url, code, msg, {}, None)  # type: ignore[arg-type]
+    case.addCleanup(error.close)
+    return error
 
 
 def config_data(api_url: str = "http://127.0.0.1:1") -> dict[str, Any]:
