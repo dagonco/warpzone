@@ -92,9 +92,9 @@ The console also has to receive the files: whitelist `!/extras/switch/updates` a
 
 ## Updates and DLC installed in an emulator
 
-Some updates and DLC are not files a console loads from the library. The emulator installs them once, into a folder of its own, and warpzone already syncs that folder between consoles as a save folder, so installing on one console is enough in principle. Switch is different: Eden and Ryujinx load its files straight from the library ([above](#switch-updates-and-dlc)). Wii U, PS Vita and PS3 need nothing here when your dumps already include their updates.
+Some updates and DLC are not files a console loads from the library. The emulator installs them once, into a folder of its own, and warpzone already syncs that folder between consoles as a save folder, so installing on one console is enough in principle. Switch is different: Eden and Ryujinx load its files straight from the library ([above](#switch-updates-and-dlc)). Wii U, PS Vita and PS3 need nothing here when your dumps already include their updates. The disks of an arcade set are a file you place by hand ([Arcade CHDs (MAME)](#arcade-chds-mame)).
 
-Installing on one console and finding the result on another has not been tested end to end for 3DS, Xbox 360 and Wii. What follows is what the sync of each folder implies, not a promise. For all three:
+Installing on one console and finding the result on another has not been tested end to end for 3DS, Xbox 360 and Wii. What follows is what the sync of each folder implies, not a promise. For these three:
 
 - Every console that should get the install must list `saves` in its `folders`, and have the game itself (its whitelist line) to use the update or DLC.
 - The folder syncs both ways and holds the emulator's saves too, so install on one console, let Syncthing finish, and only then play or install on another. Close the emulator before installing or leaving the console.
@@ -111,6 +111,14 @@ Install a title update or DLC with Xenia, which puts it in its `content` folder.
 ### Wii (Dolphin)
 
 In Dolphin, Tools > Install WAD installs a channel, a game's update or DLC into the emulated Wii NAND. The profile syncs the whole NAND folder, not only its saves, as `dolphin-wii`: `~/.var/app/org.DolphinEmu.dolphin-emu/data/dolphin-emu/Wii` on the console, `saves/dolphin/wii` on the hub. Everything Dolphin writes there travels, installed titles, save data and Wii system files alike, and the folder is a flatpak data folder, so the SyncThingy override above applies ([Flatpak access to the emulators' folders](#flatpak-access-to-the-emulators-folders)). ES-DE lists the games of the library, not what is installed in the NAND, so start an installed channel from Dolphin itself. PrimeHack has its own NAND folder (`primehack-wii`) and does not share this one.
+
+### Arcade CHDs (MAME)
+
+A MAME set that needs a CHD disk gets it as a file you place by hand, not through an install: `warpzone inbox` files the set's zip as `library/roms/mame/<set>.zip` and only lists the disks in a note, without checking or placing them ([Arcade sets](/warpzone/setup/inbox/#arcade-sets)). On the hub, put the CHD in `library/roms/mame/<set>/`, a folder named exactly like the zip, which is where MAME looks for the disks of a set. warpzone never downloads the CHD.
+
+The library UI treats that folder as part of the set: the CHD is not listed as a game of its own and is not scraped, and turning the set on for a console whitelists the zip and the folder together (`!/roms/mame/<set>.zip` and `!/roms/mame/<set>`), and deleting the set from the UI takes the disk too. The UI picks the folder up the next time the catalog is rebuilt (`warpzone catalog`, or `warpzone serve` every 6 hours). A folder with no zip of its name beside it is not recognised: its files show up as games.
+
+If you edit a whitelist by hand, add both lines yourself. A line without a trailing `/` names a file or a folder, and a whitelisted folder brings what is inside it ([Whitelists](/warpzone/setup/whitelists/)). Like the library itself, the disk travels from the hub to the consoles, not between consoles, and the edit takes effect within 5 minutes.
 
 ## Vita3K games
 

@@ -1141,5 +1141,7 @@ registry (`inbox.kind_handlers()`; a handler has `validate`, `claims` and `proce
   is made either way. The same applies to the PS3 gamelist. A run's own write counts as a
   modification, so a second `--apply` within 10 minutes warns about it too.
 - **Not covered.** CHD disks of a set are not in the zip: they are listed in a note, not
-  checked. `.7z` and `.rar` are not opened for arcade. Samples are not checked. warpzone
+  checked, and never placed. When a person puts them in `roms/mame/<set>/`, the catalog
+  counts that folder as a part of the set's game (see "How parts are derived" in
+  `library-ui.md`). `.7z` and `.rar` are not opened for arcade. Samples are not checked. warpzone
   never downloads the databases.

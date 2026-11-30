@@ -480,7 +480,7 @@ A set that fits no emulator goes to review, and the reason lists the exact files
 
 The file keeps (or gets) the set's short name, `<set>.zip`, which MAME requires: a zip called anything else is renamed after the best-fitting database. Merged, split and non-merged sets are all accepted as long as the members match, and a clone's zip is completed by its parent's zip already in the library. Nothing is ever overwritten: the same members are "already in the library", a different file under that name goes to review.
 
-CHD disks of a set are listed as a note but not checked. Sets must be zips (`.7z` and `.rar` are not opened for arcade).
+CHD disks of a set are listed as a note but not checked: you place them by hand, as [Arcade CHDs (MAME)](/warpzone/guides/emudeck/#arcade-chds-mame) describes. Sets must be zips (`.7z` and `.rar` are not opened for arcade).
 
 ## Gamelist edits
 
