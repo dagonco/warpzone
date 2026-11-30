@@ -1,7 +1,7 @@
-"""Native trophies for the library UI, as pure functions: RPCS3's TROPCONF.SFM and TROPUSR.DAT
-and shadPS4's trophy XML files parsed from bytes, the PS3 disc and PS4 `npbind.dat` links and
-the answers of the trophy endpoints. See "Native trophies" in development/design/library-ui.md;
-`trophies_store` reads the files.
+"""Native trophies for the library UI, as pure functions: RPCS3's TROPCONF.SFM and TROPUSR.DAT,
+shadPS4's trophy XML files and Vita3K's TROP.SFM and TROPUSR.DAT parsed from bytes, the PS3
+disc, PS4 `npbind.dat` and Vita app links and the answers of the trophy endpoints. See "Native
+trophies" in development/design/library-ui.md; `trophies_store` reads the files.
 
 Each emulator has a parser that ends in the same `TrophySet`, so the views do not know which
 emulator a set came from.
@@ -21,7 +21,7 @@ GRADES = ("platinum", "gold", "silver", "bronze")
 _TTYPE = {"P": "platinum", "G": "gold", "S": "silver", "B": "bronze"}
 NPCOMMID = re.compile(r"^[A-Z]{4}\d{5}_\d{2}$")
 # The emulator folder below the hub's `saves/` whose trophies a catalog system shows.
-EMULATORS = {"ps3": "rpcs3", "ps4": "shadps4"}
+EMULATORS = {"ps3": "rpcs3", "ps4": "shadps4", "psvita": "vita3k"}
 
 # TROPUSR.DAT, as RPCS3 reads it (rpcs3/Loader/TROPUSR.h and TROPUSR.cpp): big-endian; a 0x30-byte
 # header (magic, unknown, table count, unknown, 32 reserved bytes), then one 0x20-byte header
@@ -140,9 +140,9 @@ def _trophy_id(node: ET.Element) -> int | None:
 
 
 def parse_tropconf(data: bytes) -> Conf:
-    """A trophy list: RPCS3's TROPCONF.SFM, or one of shadPS4's `TROPCONF.XML`, `TROP.XML` and
-    `TROP_xx.XML` (the same `<trophyconf>` schema). Anything that is not one raises
-    `TrophyError`."""
+    """A trophy list: RPCS3's TROPCONF.SFM, one of shadPS4's `TROPCONF.XML`, `TROP.XML` and
+    `TROP_xx.XML`, or Vita3K's `TROP.SFM` and `TROP_xx.SFM` (the same `<trophyconf>` schema).
+    Anything that is not one raises `TrophyError`."""
     root = _trophyconf(data)
     found: dict[int, Trophy] = {}
     for node in root.findall("trophy"):
@@ -274,12 +274,81 @@ def shadps4_set(npcommid: str, text: bytes, conf: bytes | None, usr: bytes | Non
     )
 
 
+# ----------------------------------------------------------------------------- Vita3K
+
+# Vita3K's TROPUSR.DAT (`save_trophy_progress_file` and `load_trophy_progress_file` in
+# vita3k/np/src/trophy/context.cpp, the fields in vita3k/np/include/np/trophy/context.h): the
+# host's byte order, little-endian on every host Vita3K runs on; the magic, 128 unlock bits
+# (four words, bit `id & 31` of word `id >> 5`), 128 hidden bits, the group count, the trophy
+# count, the platinum id, 16 group counts, then 128 timestamps (u64, `std::time`: Unix seconds)
+# and 128 grades (i32). Vita3K refuses a file that is shorter or has another magic.
+VITA3K_USR_MAGIC = 0x12D5819A
+VITA3K_MAX_TROPHIES = 128
+_VITA3K_BITS = VITA3K_MAX_TROPHIES >> 5  # words of unlock bits
+_VITA3K_STAMPS = 0x70  # the magic, both bit arrays, three words and the 16 group counts
+VITA3K_USR_SIZE = _VITA3K_STAMPS + (8 + 4) * VITA3K_MAX_TROPHIES  # 1648 bytes
+# The PS Vita system languages (`SceSystemParamLang` in vita3k/util/include/util/system.h) are
+# numbered 0 to 19 as the PS4's are, so the rule is shadPS4's without the languages a PS Vita
+# lacks. Vita3K reads `TROP_<nn>.SFM` for its `sys-lang` (1, English (US), by default in
+# vita3k/config/include/config/config.h), else `TROP.SFM`.
+VITA3K_LANGUAGES: dict[str, tuple[int, ...]] = {
+    code: tuple(n for n in numbers if n < 20) for code, numbers in SHADPS4_LANGUAGES.items()
+}
+VITA3K_DEFAULT_LANGUAGE = 1
+VITA3K_MASTER = "TROP.SFM"
+
+
+def vita3k_language_files(language: str | None) -> tuple[str, ...]:
+    """The files of a Vita set's `conf/<NPCommID>/` to read its text from, the first that exists
+    and parses winning: those of the language, or of Vita3K's default when it is unset, then
+    `TROP.SFM`."""
+    numbers = VITA3K_LANGUAGES.get(language, ()) if language else (VITA3K_DEFAULT_LANGUAGE,)
+    return (*(f"TROP_{n:02d}.SFM" for n in numbers), VITA3K_MASTER)
+
+
+def parse_vita3k_tropusr(data: bytes) -> dict[int, int | None]:
+    """The unlocked trophies of Vita3K's TROPUSR.DAT: trophy id to the Unix time in seconds
+    (None for 0). A file Vita3K would not load raises `TrophyError`."""
+    if len(data) > MAX_FILE_BYTES:
+        raise TrophyError("the file is too large")
+    if len(data) < VITA3K_USR_SIZE:
+        raise TrophyError("the file is shorter than Vita3K writes it")
+    magic, *bits = struct.unpack_from(f"<I{_VITA3K_BITS}I", data, 0)
+    if magic != VITA3K_USR_MAGIC:
+        raise TrophyError("not a Vita3K TROPUSR.DAT")
+    stamps = struct.unpack_from(f"<{VITA3K_MAX_TROPHIES}Q", data, _VITA3K_STAMPS)
+    return {
+        n: stamps[n] or None for n in range(VITA3K_MAX_TROPHIES) if bits[n >> 5] & (1 << (n & 31))
+    }
+
+
+def vita3k_set(npcommid: str, text: bytes, usr: bytes | None) -> TrophySet:
+    """A set from Vita3K's files: the title, each trophy's grade, hidden flag, name and detail
+    from `text` (`TROP.SFM` or a `TROP_xx.SFM`, as Vita3K's trophy collection reads them) and
+    the unlocks from `usr`. A missing or damaged `usr` is no unlock, as Vita3K shows it; a
+    damaged `text` raises `TrophyError`."""
+    parsed = parse_tropconf(text)
+    try:
+        unlocked = parse_vita3k_tropusr(usr) if usr is not None else {}
+    except TrophyError:
+        unlocked = {}
+    ids = {t.id for t in parsed.trophies}
+    return TrophySet(
+        "psvita",
+        npcommid,
+        parsed.title or npcommid,
+        parsed.detail,
+        parsed.trophies,
+        {k: v for k, v in unlocked.items() if k in ids},
+    )
+
+
 # ----------------------------------------------------------------------------- the game link
 
 
 def disc_ids(names: Iterable[str]) -> tuple[str, ...]:
-    """The well-formed NPCommIDs among `names` (the folder names of a PS3 disc's `TROPDIR`),
-    exact and sorted."""
+    """The well-formed NPCommIDs among `names` (the folder names of a PS3 disc's `TROPDIR` or of
+    a Vita app's `sce_sys/trophy`), exact and sorted."""
     return tuple(sorted({n for n in names if NPCOMMID.match(n)}))
 
 

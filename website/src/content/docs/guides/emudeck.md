@@ -162,7 +162,7 @@ To get Dreamcast saves synced, turn on the core option **Per-Game Visual Memory 
 
 ## Vita3K syncs user 00
 
-The profile syncs `~/Emulation/storage/Vita3K/ux0/user/00/savedata` and `~/Emulation/storage/Vita3K/ux0/user/00/trophy` (the trophy definitions and the unlocks; Vita3K needs no key for them). A user created in Vita3K's own window can get another id (`01`, for example), and that user's saves are then not synced. Keep the saves under user `00` on every console: use the default user, or delete the other one and keep `00`. If the saves are already under another id, close Vita3K and move `ux0/user/<id>/savedata` to `ux0/user/00/savedata` (and `trophy` to `trophy` the same way).
+The profile syncs `~/Emulation/storage/Vita3K/ux0/user/00/savedata` and `~/Emulation/storage/Vita3K/ux0/user/00/trophy` (the trophy definitions and the unlocks; Vita3K needs no key for them), which the library UI shows ([Trophies in the UI](/warpzone/setup/hub-container/#trophies-in-the-ui)). A user created in Vita3K's own window can get another id (`01`, for example), and that user's saves are then not synced. Keep the saves under user `00` on every console: use the default user, or delete the other one and keep `00`. If the saves are already under another id, close Vita3K and move `ux0/user/<id>/savedata` to `ux0/user/00/savedata` (and `trophy` to `trophy` the same way).
 
 `warpzone doctor` reads `user-id:` in `~/.config/Vita3K/config.yml` and warns when it is not `00`.
 

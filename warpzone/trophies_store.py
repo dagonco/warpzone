@@ -1,7 +1,8 @@
 """The hub's native trophy files for `serve`: the trophy folders below `saves/` read on request
 and kept while their size and mtime stay the same, the icons, and the NPCommIDs of each PS3
-disc and PS4 game of the library. Nothing here writes, and no symbolic link is followed. The
-decisions are in `trophies`; see "Native trophies" in development/design/library-ui.md.
+disc, PS4 game and PS Vita app of the library. Nothing here writes, and no symbolic link is
+followed. The decisions are in `trophies`; see "Native trophies" in
+development/design/library-ui.md.
 """
 
 from __future__ import annotations
@@ -23,13 +24,16 @@ SET_ICON = "ICON0.PNG"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 MAX_ICON_BYTES = 1 << 20
 # The save folder (below `saves/<emulator>/`) with one folder per set, by emulator.
-LIST_FOLDERS = {"rpcs3": "trophy", "shadps4": "trophylist"}
+LIST_FOLDERS = {"rpcs3": ("trophy",), "shadps4": ("trophylist",), "vita3k": ("trophy", "conf")}
 # shadPS4: the unlock files `<NPCommID>.xml`, below the hub root; the set folder's subfolders.
 SHADPS4_UNLOCKS = ("saves", "shadps4", "trophy")
 SHADPS4_XML = "Xml"
 SHADPS4_ICONS = "Icons"
 SHADPS4_CONF = "TROPCONF.XML"
 NPBIND = ("sce_sys", "npbind.dat")
+# Vita3K: `TROPUSR.DAT` in `data/<NPCommID>/`, below the hub root; a Vita app's set folders.
+VITA3K_UNLOCKS = ("saves", "vita3k", "trophy", "data")
+VITA_TROPHY = ("sce_sys", "trophy")
 
 Stamp = tuple[tuple[int, int] | None, ...]
 
@@ -38,7 +42,7 @@ def trophy_folder(system: str) -> tuple[str, ...] | None:
     """The folder of a system's trophy sets below the hub root, or None for a system with no
     trophy reader."""
     emulator = trophies.EMULATORS.get(system)
-    return ("saves", emulator, LIST_FOLDERS[emulator]) if emulator else None
+    return ("saves", emulator, *LIST_FOLDERS[emulator]) if emulator else None
 
 
 def _stat(path: Path) -> tuple[int, int] | None:
@@ -71,8 +75,8 @@ def read_bytes(root: Path, base: Path, name: str, limit: int) -> bytes | None:
 class TrophyStore:
     """The trophy sets of the hub, each parsed again only when one of its files changed; the
     folder is listed again at most every `interval` seconds. `language` is `[inbox]
-    scrape_language`, which picks the language file of a PS4 set
-    (`trophies.shadps4_language_files`)."""
+    scrape_language`, which picks the language file of a PS4 or PS Vita set
+    (`trophies.shadps4_language_files`, `trophies.vita3k_language_files`)."""
 
     def __init__(
         self,
@@ -86,6 +90,7 @@ class TrophyStore:
         self.interval = interval
         self.clock = clock
         self.languages = trophies.shadps4_language_files(language)
+        self.vita_languages = trophies.vita3k_language_files(language)
         self._lock = threading.Lock()
         self._sets: dict[tuple[str, str], tuple[Stamp, TrophySet | None]] = {}
         self._checked = float("-inf")
@@ -116,6 +121,8 @@ class TrophyStore:
     def _read(self, system: str, base: Path, npcommid: str) -> tuple[Stamp, TrophySet | None]:
         if system == "ps4":
             return self._read_shadps4(base, npcommid)
+        if system == "psvita":
+            return self._read_vita3k(base, npcommid)
         folder = base / npcommid
         stamp: Stamp = (_stat(folder / CONF), _stat(folder / USR))
         held = self._sets.get((system, npcommid))
@@ -152,6 +159,26 @@ class TrophyStore:
                 continue
             try:
                 return stamp, trophies.shadps4_set(npcommid, text, conf, usr)
+            except TrophyError:
+                continue
+        return stamp, None
+
+    def _read_vita3k(self, base: Path, npcommid: str) -> tuple[Stamp, TrophySet | None]:
+        """A PS Vita set: its `conf/` folder's language files and the `TROPUSR.DAT` in `data/`. A
+        set with no language file that parses is left out."""
+        folder = base / npcommid
+        data = self.root.joinpath(*VITA3K_UNLOCKS, npcommid)
+        stamp: Stamp = (*(_stat(folder / n) for n in self.vita_languages), _stat(data / USR))
+        held = self._sets.get(("psvita", npcommid))
+        if held is not None and held[0] == stamp:
+            return held
+        usr = read_bytes(self.root, data, USR, trophies.MAX_FILE_BYTES)
+        for name in self.vita_languages:
+            text = read_bytes(self.root, folder, name, trophies.MAX_FILE_BYTES)
+            if text is None:
+                continue
+            try:
+                return stamp, trophies.vita3k_set(npcommid, text, usr)
             except TrophyError:
                 continue
         return stamp, None
@@ -199,9 +226,10 @@ class TrophyStore:
 
     def disc_ids(self, system: str, game: catalog.Game) -> tuple[str, ...]:
         """The NPCommIDs a game carries: a PS3 disc's `PS3_GAME/TROPDIR/<NPCommID>`, a PS4 game
-        folder's `sce_sys/npbind.dat`. Read once per size and mtime the catalog records for the
-        primary part; () for any other system."""
-        if system not in ("ps3", "ps4"):
+        folder's `sce_sys/npbind.dat`, a PS Vita app folder's `sce_sys/trophy/<NPCommID>`. Read
+        once per size and mtime the catalog records for the primary part; () for any other
+        system."""
+        if system not in trophies.EMULATORS:
             return ()
         part = next((p for p in game.parts if p.path == game.primary), None)
         if part is None:
@@ -213,6 +241,8 @@ class TrophyStore:
                 return held[1]
             if system == "ps3":
                 found = trophies.disc_ids(self._tropdir(part))
+            elif system == "psvita":
+                found = trophies.disc_ids(self._app_trophies(part))
             else:
                 found = self._npbind(part)
             self._discs[game.primary] = (key, found)
@@ -226,18 +256,17 @@ class TrophyStore:
         data = read_bytes(self.root, folder, NPBIND[1], trophies.MAX_FILE_BYTES)
         return trophies.parse_npbind(data) if data is not None else ()
 
+    def _app_trophies(self, part: catalog.Part) -> list[str]:
+        if part.type != catalog.DIR:
+            return []
+        parts = (*part.path.split("/"), *VITA_TROPHY)
+        return _subfolders(safe_dir(self.root, self.root / "library", parts))
+
     def _tropdir(self, part: catalog.Part) -> list[str]:
         library = self.root / "library"
         parts = tuple(part.path.split("/"))
         if part.type == catalog.DIR:
-            folder = safe_dir(self.root, library, (*parts, "PS3_GAME", "TROPDIR"))
-            if folder is None:
-                return []
-            try:
-                with os.scandir(folder) as found:
-                    return [e.name for e in found if e.is_dir(follow_symlinks=False)]
-            except OSError:
-                return []
+            return _subfolders(safe_dir(self.root, library, (*parts, "PS3_GAME", "TROPDIR")))
         path = safe_file(self.root, library, parts)
         if path is None:
             return []
@@ -260,6 +289,17 @@ class TrophyStore:
 def _key(held: tuple[Stamp, TrophySet | None]) -> tuple[str, str]:
     found = held[1]
     return (found.system, found.npcommid) if found is not None else ("", "")
+
+
+def _subfolders(folder: Path | None) -> list[str]:
+    """The names of the real folders (not links) in `folder`; [] for None or an unreadable one."""
+    if folder is None:
+        return []
+    try:
+        with os.scandir(folder) as found:
+            return [e.name for e in found if e.is_dir(follow_symlinks=False)]
+    except OSError:
+        return []
 
 
 def safe_dir(root: Path, base: Path, parts: tuple[str, ...]) -> Path | None:
