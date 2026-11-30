@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [0.4.0rc9] - 2026-11-29
+
 ### Added
 
 - On SteamOS with EmuDeck, shadPS4's trophy key now reaches the consoles from the hub: put your own `keys.json` in `library/bios/shadps4/` and a console that lists `bios` receives it in `~/.local/share/shadPS4` (a new `wz-bios-shadps4-keys` placement, created once EmuDeck has set shadPS4 up, so the key is there before shadPS4 first runs). Without it shadPS4 loses its trophies silently. warpzone ships no key. If shadPS4 started first and wrote its own empty `keys.json`, delete it on the console and the hub's copy arrives. `library/bios/shadps4` is no longer part of the hub's library folder.
@@ -459,7 +461,8 @@ First public release. warpzone keeps one game library on a home server and deliv
 - `warpzone doctor` checks the tools, config, Syncthing, DATs and hub folder of a machine and prints the fix for each problem.
 - `warpzone status`, `check` and `render-ignores` to inspect folder state, validate the config and preview a device's ignore lines. `provision` supports `--dry-run`.
 
-[Unreleased]: https://github.com/dagonco/warpzone/compare/v0.4.0rc8...HEAD
+[Unreleased]: https://github.com/dagonco/warpzone/compare/v0.4.0rc9...HEAD
+[0.4.0rc9]: https://github.com/dagonco/warpzone/compare/v0.4.0rc8...v0.4.0rc9
 [0.4.0rc8]: https://github.com/dagonco/warpzone/compare/v0.4.0rc7...v0.4.0rc8
 [0.4.0rc7]: https://github.com/dagonco/warpzone/compare/v0.4.0rc6...v0.4.0rc7
 [0.4.0rc6]: https://github.com/dagonco/warpzone/compare/v0.4.0rc5...v0.4.0rc6
