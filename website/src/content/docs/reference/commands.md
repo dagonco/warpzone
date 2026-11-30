@@ -187,7 +187,7 @@ warpzone prune [NAME] [--config PATH] [--syncthing-config PATH] [--apply]
                [--timeout SECONDS]
 ```
 
-On a console, lists the files in its whitelisted folders (library and songs) that the device's whitelist no longer lets through, and with `--apply` deletes them and the folders that end up empty. Without `--apply` it is a report and deletes nothing. It rescans first, reads Syncthing's own record of each file, and checks every file again right before deleting it; a file that changed meanwhile is left alone.
+On a console, lists the files in its whitelisted folders (library and songs) that the device's whitelist no longer lets through, and with `--apply` deletes them and the folders that end up empty. Without `--apply` it is a report and deletes nothing. It rescans first, reads Syncthing's own record of each file, and checks every file again right before deleting it; a file that changed meanwhile is left alone. For a game the hub deleted on purpose (from the library UI), it also removes what the emulator kept for it outside the library, as the profile declares (on SteamOS with EmuDeck, RPCS3's compiled cache and installed game data); see [Whitelists and pruning](/warpzone/setup/whitelists/#pruning-what-a-device-no-longer-whitelists). Saves and trophies stay.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -195,7 +195,7 @@ On a console, lists the files in its whitelisted folders (library and songs) tha
 | `--config PATH` | see above | The private config file. |
 | `--syncthing-config PATH` | search the usual places | The local Syncthing `config.xml`, or its folder. |
 | `--apply` | off | Delete the leftovers. |
-| `--max-gib GIB` | `50` | Refuse to delete more than this in one run. |
+| `--max-gib GIB` | `50` | Refuse to delete more than this in one run (the emulator data of deleted games counts too). |
 | `--force` | off | Ignore `--max-gib`. |
 | `--unattended` | off | For the [prune timer](/warpzone/setup/whitelists/#automatic-pruning). Needs `--apply`; with `--max-gib` or `--force` it is a usage error. No size cap, but nothing is deleted, in any folder, when a folder would lose more than half of what the device holds in it. A folder that is still pulling is skipped without failing the run. Prints only the summary, and ignores `--list`. |
 | `--list` | off | List every file (otherwise the report shows a sample). |

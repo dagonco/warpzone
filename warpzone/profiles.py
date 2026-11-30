@@ -256,6 +256,24 @@ class TitleLinks:
 
 
 @dataclass(frozen=True)
+class Leftovers:
+    """What an emulator keeps outside the library for a game, removed by `prune` once the hub
+    deleted the game on purpose. See development/design/profiles.md, "Emulator data of deleted
+    games"."""
+
+    key: str
+    games: tuple[str, ...]  # library paths, matched segment by segment
+    index: str  # the emulator's own file that maps an id to a game path
+    index_format: str
+    match: str  # an id must fully match it
+    process: tuple[str, ...]
+    paths: tuple[str, ...]  # templates with `{id}` once, in the last component
+    # How to read the id of a game the console holds (`prune_leftovers.read_held_id`); None
+    # when the declaration has no reader.
+    held_id: str | None = None
+
+
+@dataclass(frozen=True)
 class Artwork:
     """Scraped artwork and metadata for a frontend that is not ES-DE.
 
@@ -339,6 +357,7 @@ class Profile:
     cemu: CemuPaths | None = None
     save_convert: dict[str, SaveConvert] = field(default_factory=dict)
     switch_content: dict[str, SwitchContent] = field(default_factory=dict)
+    leftovers: dict[str, Leftovers] = field(default_factory=dict)
 
     def converts_saves(self, folders: Collection[str]) -> bool:
         """Whether a device with these folder groups reconciles an emulator's saves."""
@@ -376,6 +395,7 @@ def parse_profile(data: dict[str, Any], source: str) -> Profile:
         "cemu",
         "switch_content",
         "links",
+        "leftovers",
         "options_menu",
         "updater",
         "save_convert",
@@ -469,6 +489,7 @@ def parse_profile(data: dict[str, Any], source: str) -> Profile:
     cemu = _parse_cemu(data.get("cemu"), "library" in paths, err)
     switch_content = _parse_switch_content(data.get("switch_content"), "library" in paths, err)
     links = _parse_links(data.get("links"), "library" in paths, err)
+    leftovers = _parse_leftovers(data.get("leftovers"), err)
     options_menu = _parse_options_menu(data.get("options_menu"), err)
     updater_install = _parse_updater(data.get("updater"), err)
     save_convert = _parse_save_convert(data.get("save_convert"), saves, es_systems, err)
@@ -495,6 +516,7 @@ def parse_profile(data: dict[str, Any], source: str) -> Profile:
         cemu,
         save_convert,
         switch_content,
+        leftovers,
     )
 
 
@@ -1039,6 +1061,125 @@ def _parse_links(raw: Any, has_library: bool, err: Callable[[str], None]) -> dic
                 create,
             )
     return found
+
+
+_LEFTOVER_KEYS = {"games", "index", "index_format", "match", "process", "paths", "held_id"}
+# The readers of an emulator's index (`prune_leftovers.parse_index`); keep in step.
+LEFTOVER_INDEX_FORMATS = ("yaml-flat",)
+# The readers of a held game's id (`prune_leftovers.read_held_id`); keep in step.
+LEFTOVER_HELD_ID_READERS = ("ps3-param-sfo",)
+_GLOB_CHARS = frozenset("*?[]")
+_ID_EDGE = re.compile(r"[A-Za-z0-9]")
+
+
+def _leftover_path_problem(value: Any) -> str | None:
+    """Why a `[leftovers.*] paths` template is not one, or None."""
+    if not isinstance(value, str) or not value.startswith(("/", "~/")):
+        return "an absolute path or one starting with ~/"
+    if "\0" in value or "\n" in value:
+        return "a path on one line"
+    parts = value.split("/")
+    base, last = parts[1:-1], parts[-1]
+    if value.count("{id}") != 1 or "{id}" not in last:
+        return "{id} exactly once, in the last component"
+    if "{" in last.replace("{id}", "") or "}" in last.replace("{id}", ""):
+        return "no placeholder but {id}"
+    if "[" in last or "]" in last:
+        return "no [ or ] in the last component"
+    before, after = last.split("{id}")
+    literal = re.split(r"[*?]", after, maxsplit=1)[0]
+    if (
+        set(before) & _GLOB_CHARS
+        or (before and _ID_EDGE.fullmatch(before[-1]))
+        or (after and (not literal or _ID_EDGE.fullmatch(literal[0])))
+    ):
+        return (
+            "{id} set apart: no wildcard before it, no letter or digit next to it, and a "
+            "literal that starts with neither between it and any wildcard after it"
+        )
+    if any(part in ("", ".", "..") for part in base) or len(base) < 2:
+        return "a base folder at least two levels deep, with no empty, . or .. component"
+    if any(set(part) & _GLOB_CHARS or "{" in part or "}" in part for part in base):
+        return "no wildcard or placeholder in the folders above the last component"
+    return None
+
+
+def _parse_leftovers(raw: Any, err: Callable[[str], None]) -> dict[str, Leftovers]:
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        err("`leftovers` must be a table")
+        return {}
+    found: dict[str, Leftovers] = {}
+    for key, entry in raw.items():
+        where = f"leftovers.{key}"
+        if not _ID_RE.match(key):
+            err(f"{where}: the emulator name must be a lowercase word (letters, digits, hyphens)")
+            continue
+        if not isinstance(entry, dict):
+            err(f"{where}: must be a table")
+            continue
+        problems = 0
+        for extra in sorted(set(entry) - _LEFTOVER_KEYS):
+            err(f"{where}: unknown key {extra!r}")
+            problems += 1
+        games = entry.get("games")
+        if not _string_list(games) or not games or not all(_relative_pattern(g) for g in games):
+            err(f"{where}.games: required, a list of library paths (no leading /, . or ..)")
+            problems += 1
+        index = entry.get("index")
+        if (
+            not isinstance(index, str)
+            or not index.startswith(("/", "~/"))
+            or "{" in index
+            or "\n" in index
+        ):
+            err(f"{where}.index: required, an absolute path or one starting with ~/")
+            problems += 1
+        if entry.get("index_format") not in LEFTOVER_INDEX_FORMATS:
+            err(f"{where}.index_format: must be one of {', '.join(LEFTOVER_INDEX_FORMATS)}")
+            problems += 1
+        pattern = entry.get("match")
+        try:
+            if not isinstance(pattern, str) or not pattern:
+                raise re.error("not a string")
+            re.compile(pattern)
+        except re.error:
+            err(f"{where}.match: required, a regular expression")
+            problems += 1
+        if not _names(entry.get("process")):
+            err(f"{where}.process: required, a non-empty list of non-empty strings")
+            problems += 1
+        paths = entry.get("paths")
+        if not _string_list(paths) or not paths:
+            err(f"{where}.paths: required, a non-empty list of path templates")
+            problems += 1
+        else:
+            for path in paths:
+                why = _leftover_path_problem(path)
+                if why is not None:
+                    err(f"{where}.paths: {path!r} must be {why}")
+                    problems += 1
+        held_id = entry.get("held_id")
+        if held_id is not None and held_id not in LEFTOVER_HELD_ID_READERS:
+            err(f"{where}.held_id: must be one of {', '.join(LEFTOVER_HELD_ID_READERS)}")
+            problems += 1
+        if not problems:
+            found[key] = Leftovers(
+                key,
+                tuple(entry["games"]),
+                entry["index"],
+                entry["index_format"],
+                entry["match"],
+                tuple(entry["process"]),
+                tuple(entry["paths"]),
+                held_id,
+            )
+    return found
+
+
+def _relative_pattern(value: str) -> bool:
+    return bool(value) and all(part not in ("", ".", "..") for part in value.split("/"))
 
 
 def _parse_library(raw: Any, err: Callable[[str], None]) -> tuple[str, ...]:

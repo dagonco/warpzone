@@ -16,10 +16,10 @@ refused with the list of the ones that are. Paths use `~` and are expanded on th
 Besides `name` and `description`, a profile has the top-level flag `ignore_perms` and these
 tables: `[paths]`, `[library]`, `[saves.*]`, `[bios.*]`, `[settings.*]`, `[es_systems]`,
 `[retroarch]`, `[artwork]`, `[play_state]`, `[shadps4]`, `[cemu]`, `[switch_content.*]`, `[links.*]`,
-`[options_menu]` and `[updater]` (`profiles.parse_profile` refuses any other key). The shipped files are the reference; this is
+`[leftovers.*]`, `[options_menu]` and `[updater]` (`profiles.parse_profile` refuses any other key). The shipped files are the reference; this is
 the shape of the first four, and the others are described where their feature is
 ([Frontend and RetroArch overrides](#frontend-and-retroarch-overrides),
-[shadPS4 install directories](#shadps4-install-directories), [Cemu paths](#cemu-paths), [Switch update and DLC folders](#switch-update-and-dlc-folders), [Options menu](#options-menu), [Title links](/warpzone/development/design/title-links/),
+[shadPS4 install directories](#shadps4-install-directories), [Cemu paths](#cemu-paths), [Switch update and DLC folders](#switch-update-and-dlc-folders), [Emulator data of deleted games](#emulator-data-of-deleted-games), [Options menu](#options-menu), [Title links](/warpzone/development/design/title-links/),
 [Frontend artwork](/warpzone/development/design/frontend-artwork/), [Play state](/warpzone/development/design/play-state/) and, for `[settings.*]`,
 [Emulator settings](/warpzone/development/design/emulator-settings/#profile-entries)):
 
@@ -503,6 +503,58 @@ both.
   `capture` never proposes it and the layer never fights this edit), Ryujinx's list is an array
   that the `json` handler does not write, and the value follows each console's own library
   path, so it is declared in the profile like the shadPS4 and Cemu paths.
+
+## Emulator data of deleted games
+
+`[leftovers.<emulator>]` declares what an emulator keeps outside the library for a game, so that
+`prune` removes it once the hub has deleted the game on purpose. How and when is in
+[Emulator data of deleted games](/warpzone/development/design/prune/#emulator-data-of-deleted-games)
+in Pruning; this is the format. The profile `steamos-emudeck` declares RPCS3:
+
+```toml
+[leftovers.rpcs3]
+games = ["roms/ps3/*.iso"]
+index = "~/.config/rpcs3/games.yml"
+index_format = "yaml-flat"
+match = '[A-Z]{4}\d{5}'
+process = ["rpcs3", "rpcs3.AppImage"]
+held_id = "ps3-param-sfo"
+paths = [
+  "~/.cache/rpcs3/cache/{id}",
+  "~/Emulation/storage/rpcs3/dev_hdd0/game/{id}",
+  "~/Emulation/storage/rpcs3/dev_hdd0/game/\uFF04locks/{id}_v*",
+]
+```
+
+The shipped file writes the U+FF04 of `＄locks` as the character itself; `\uFF04` is the same TOML
+string. Every key but `held_id` is required and `profiles.parse_profile` refuses any other:
+
+- `games`: the library paths whose deletion counts, relative to the library, matched segment by
+  segment (`*` never crosses a `/`). No leading `/`, no empty, `.` or `..` segment.
+- `index`: the emulator's file that maps a game's id to the path it ran the game from; an
+  absolute path or one starting with `~/`, with no placeholder.
+- `index_format`: how to read it. Only `yaml-flat` (one `id: path` per line) exists; another
+  emulator whose index has another shape needs a reader in `prune_leftovers` first.
+- `match`: a regular expression an id must fully match before it is put into a path. Whatever it
+  says, an id must also be made of `A-Z a-z 0-9 _ -` only.
+- `process`: the emulator's process names; nothing is removed while one runs. Besides `comm` and
+  `argv[0]` as for `[links.*]`, prune compares the base name of the program a process runs, so
+  `rpcs3` also finds the emulator an AppImage starts under another name.
+- `held_id` (optional): the reader of the id of a game file the console holds, so that an id a
+  present game still carries keeps its data. Only `ps3-param-sfo` (the `TITLE_ID` of a PS3 disc
+  image) exists. Without it, prune does not look at the games the console holds.
+- `paths`: what to remove for an id. Each is an absolute path or one starting with `~/`, with
+  `{id}` exactly once and only in its last component, and no other placeholder. The folders above
+  it (the base) have no wildcard and no empty, `.` or `..` component, and sit at least two levels
+  below `/` or `~`. The last component may use `*` and `?` (not `[`), so `{id}_v*` matches a
+  versioned name, but the id must be set apart: no wildcard before `{id}`, no ASCII letter or
+  digit right before it, and after it either nothing or a literal that does not start with an
+  ASCII letter or digit, before any wildcard (`{id}`, `{id}_v*`, `{id}.bin`, `cache_{id}` are
+  valid; `{id}*`, `*{id}`, `{id}?`, `c{id}`, `{id}c` are not). A template that points into a save folder is not refused here, but `prune`
+  never removes anything there.
+
+Another emulator is added by data alone when its index is an `id: path` file and its leftovers are
+named by the id; the id the emulator uses must be the key of its index.
 
 ## Options menu
 

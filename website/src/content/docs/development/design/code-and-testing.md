@@ -67,6 +67,7 @@ warpzone/
   provision_timers.py  the artwork, play state, unattended prune and ES-DE settings systemd user timers
   provision_updater.py  the autonomous update: settings file, live updater script, its timer
   prune.py           leftover detection (pure `classify`, with the files the hub deleted on purpose from the record), the unattended guard (pure `guard`) and the state file of its refusal, delete
+  prune_leftovers.py  emulator data of games the hub deleted on purpose: which items (pure `gone`, `ids_for`, `plan`), the emulator's index, listing, measuring and removing them
   notify.py          the webhook POST `prune` and `inbox` share: JSON body, the URL never echoed, `NotifyError`
   bios.py            BIOS manifest, local overrides, pure `judge_*`, disk checks
   whitelist.py       managed whitelists: escape, parse, render, normalize, changes, matcher,
