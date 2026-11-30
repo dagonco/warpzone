@@ -61,7 +61,7 @@ and states; Dolphin GC, Wii and states; DuckStation, PCSX2, melonDS, MAME, RMG
 Vita3K (savedata and trophy); ScummVM; PrimeHack (GC, Wii, states); Eden (`nand/user/save`, plus the
 user profiles in `nand/system/save/8000000000000010`); Ryujinx (`bis/user`
 restricted to `save` and `saveMeta`, plus the profiles in `bis/system/save`);
-Azahar (sdmc, states); shadPS4 (`home/1000/savedata`, the first user); Cemu (`mlc01/usr/save`); Xenia (Proton:
+Azahar (sdmc, states); shadPS4 (`home/1000/savedata` and `home/1000/trophy`, the first user); Cemu (`mlc01/usr/save`); Xenia (Proton:
 `~/Emulation/roms/xbox360/content`, native: `~/.local/share/Xenia/content`;
 EmuDeck installs one or the other, and each has its own hub folder);
 Flycast (`vmu_save_*.bin` and the `nvmem` files only, from the folder that also
@@ -88,6 +88,17 @@ error, so the many entries for emulators a console does not have cost one
 warning line each and nothing else. Some save folders sit inside `~/Emulation`, which is the
 `wz-library` root; that is fine because the library whitelist ignores them, and
 Syncthing supports nested folders when the parent ignores the child.
+
+**shadPS4's trophies.** `shadps4-trophy` syncs `~/.local/share/shadPS4/home/1000/trophy`, where
+shadPS4 keeps one `<NPCommID>.xml` per game with the unlock state of each trophy. It writes the
+file when a game with trophies starts and rewrites it in place on each unlock, without an atomic
+rename. Like `shadps4-saves` it covers only user 1000: shadPS4 creates several user folders
+(`home/1001` to `home/1003` held copies of the same files on a real console) and 1000 is the one
+the saves use. The list shadPS4 builds from the game, `~/.local/share/shadPS4/trophy/<NPCommID>/`
+(`Xml/`, `Icons/`), is not synced: shadPS4 regenerates it at every start, and it can only do so
+with the trophy key that `shadps4-keys` delivers (see "BIOS placements" below). The folder is
+created by shadPS4 when a game with trophies first starts, so until then it is skipped like any
+save folder that does not exist.
 
 ## Library exclusions and BIOS placements
 

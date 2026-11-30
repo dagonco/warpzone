@@ -8,7 +8,7 @@ A profile says where things live on one kind of device: [`warpzone/data/profiles
 
 ## Saves covered
 
-RetroArch, Dolphin, PrimeHack (GC, Wii, states), DuckStation, PCSX2, melonDS, PPSSPP (saves, states), RPCS3 (savedata, trophy), Vita3K (savedata, trophy), MAME, RMG, ScummVM, Eden and Ryujinx (including the Switch user profiles, so a save keeps its owner on every console), Azahar, shadPS4, Cemu, Xenia (the Proton build or the native one), Flycast (only `vmu_save_*.bin` and `nvmem` files, never the BIOS next to them) and YARG (settings, scores, profiles, playlists and custom content; never `songcache.bin` or `badsongs.txt`).
+RetroArch, Dolphin, PrimeHack (GC, Wii, states), DuckStation, PCSX2, melonDS, PPSSPP (saves, states), RPCS3 (savedata, trophy), Vita3K (savedata, trophy), MAME, RMG, ScummVM, Eden and Ryujinx (including the Switch user profiles, so a save keeps its owner on every console), Azahar, shadPS4 (savedata, trophy), Cemu, Xenia (the Proton build or the native one), Flycast (only `vmu_save_*.bin` and `nvmem` files, never the BIOS next to them) and YARG (settings, scores, profiles, playlists and custom content; never `songcache.bin` or `badsongs.txt`).
 
 YARG syncs `custom/` in lowercase, as YARG on Linux writes it, and ignores the `*.bak` files it leaves in `profiles/`. If the hub holds the content under `saves/yarg/data/Custom`, rename it to `custom`.
 
@@ -161,6 +161,10 @@ To get Dreamcast saves synced, turn on the core option **Per-Game Visual Memory 
 The profile syncs `~/Emulation/storage/Vita3K/ux0/user/00/savedata` and `~/Emulation/storage/Vita3K/ux0/user/00/trophy` (the trophy definitions and the unlocks; Vita3K needs no key for them). A user created in Vita3K's own window can get another id (`01`, for example), and that user's saves are then not synced. Keep the saves under user `00` on every console: use the default user, or delete the other one and keep `00`. If the saves are already under another id, close Vita3K and move `ux0/user/<id>/savedata` to `ux0/user/00/savedata` (and `trophy` to `trophy` the same way).
 
 `warpzone doctor` reads `user-id:` in `~/.config/Vita3K/config.yml` and warns when it is not `00`.
+
+## shadPS4 syncs user 1000
+
+The profile syncs `~/.local/share/shadPS4/home/1000/savedata` and `~/.local/share/shadPS4/home/1000/trophy`, the unlock state of each game (`<NPCommID>.xml`). shadPS4 creates several user folders (`home/1001` to `home/1003` hold copies of the same trophy files), and only `1000`, the first, is synced. The trophy list shadPS4 builds from each game (`~/.local/share/shadPS4/trophy`) is not synced: shadPS4 regenerates it at every start, which needs the trophy key delivered from `library/bios/shadps4/keys.json` ([BIOS placements](#bios-placements)). The `trophy` folder exists only after shadPS4 has run a game with trophies, so until then it is skipped with a warning; run `warpzone provision device <name>` again afterwards.
 
 ## Xenia and Model 2 live inside `roms/`
 

@@ -116,6 +116,13 @@ path = "~/.local/share/azahar-emu/states"
 [saves.shadps4-saves]
 path = "~/.local/share/shadPS4/home/1000/savedata"
 previous_paths = ["~/.local/share/shadPS4/savedata"]
+# The unlock state of each game, `trophy/<NPCommID>.xml`, which shadPS4 writes when a game with
+# trophies starts and rewrites on each unlock. Only user 1000, like the saves: shadPS4 also
+# creates `home/1001` to `home/1003` with copies of the same files. The trophy list shadPS4
+# builds from the game (`~/.local/share/shadPS4/trophy`) is not synced, it is regenerated at
+# every start with the key from `[bios.shadps4-keys]`.
+[saves.shadps4-trophy]
+path = "~/.local/share/shadPS4/home/1000/trophy"
 [saves.cemu-saves]
 path = "~/Emulation/roms/wiiu/mlc01/usr/save"
 [saves.xenia-content]
