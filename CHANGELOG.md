@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - The library UI no longer cuts a long system code in the chip over a game's cover (`ATARIJAGUAR` showed as `ATARIJAGUA`): the chip grows with its text and uses a smaller type for a long code.
 - The library UI no longer shows a system that has no games (a folder with only EmuDeck's placeholder files, such as `roms/model2/`) as a card with 0 games.
+- The library UI no longer lists each disc of a GameCube game kept as loose files (`Game (Europe) (Disc 1).rvz`, `Game (Europe) (Disc 2).rvz`) as a game of its own. Loose files in one folder whose names differ only in their `(Disc N)` group, with the same extension, are now one game when discs 1 to N are all there, in any system: disc 1 gives the cover, the scrape and the RetroAchievements hash and keeps its play statistics and favourite, turning the game on for a console whitelists every disc, deleting it moves every disc to the trash, and `catalog --dats` gathers the serials of all of them. No file is moved, and a set with a missing disc stays as it was. Plays and favourites recorded on a later disc are not carried over. The catalog picks this up the next time it is rebuilt (`warpzone catalog`, or by `warpzone serve` every 6 hours). See [How parts are derived](https://dagonco.github.io/warpzone/development/design/library-ui/#how-parts-are-derived).
 
 ## [0.4.0rc10] - 2026-11-30
 
