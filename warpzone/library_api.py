@@ -545,6 +545,7 @@ def devices_response(
 def systems_response(
     lib: Library, cfg: Config, views: Mapping[str, DeviceView]
 ) -> list[dict[str, Any]]:
+    """The systems with at least one game; see "API" in development/design/library-ui.md."""
     return [
         {
             "system": system,
@@ -553,6 +554,7 @@ def systems_response(
             "devices": _system_devices(lib, cfg, views, system),
         }
         for system, games in sorted(lib.systems.items())
+        if games
     ]
 
 
