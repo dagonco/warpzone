@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- A console's lever on the library UI Consoles page shows the system's code (`GBA`, `PSVITA`) when its panel is too narrow for the whole name, instead of cutting the name (`GAME BOY ADV...`); the full name is still its tooltip. The panels are at least 350 px wide, up from 330 px.
+- The library UI search box reads `Search` and keeps room for it, so the hint is no longer cut mid-word (`Search every syste`, `Sea`) in a narrow header.
 - The library UI's side rail shows whole system names on a window from 821 to 1180 px wide (`WonderSwan Color` showed as `WonderSwan Co...`): a slightly smaller type, and a long name wraps to a second line.
 - On a phone, the disc and box cards of a library UI game page keep their label on one line (`Physical media` wrapped and the system name beside it was cut); the system name and `Retail box` beside the label show from 561 px up.
 - The library UI's achievements badge on a game page (`Achievements 3/35`) is a compact chip again, with the trophy next to its text, instead of a wide box with the trophy at one end and the text at the other. The trophy mark in the home page's "Now showing" carousel had the same empty box around it.

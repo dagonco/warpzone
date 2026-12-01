@@ -621,12 +621,29 @@
         h('div', { class: 'dev-levers' }, S.systems.map((s) => ui.lever(s.system, d.name, { compact: true }))));
     }
 
+    // A lever whose whole system name does not fit shows the system's code instead (`short`); the
+    // name's width is measured once, while it shows, and the name stays the title.
+    function fitNames(panel) {
+      for (const n of panel.querySelectorAll('.lv-n')) {
+        const full = n.querySelector('.lv-full');
+        if (!full) continue;
+        if (!n.dataset.fw && !n.classList.contains('short')) {
+          const w = full.getBoundingClientRect().width;
+          if (w > 0) n.dataset.fw = String(Math.ceil(w));
+        }
+        if (n.dataset.fw) n.classList.toggle('short', Number(n.dataset.fw) > n.clientWidth);
+      }
+    }
+
     // Each panel spans as many 1px rows as it is tall plus the gap (the `lanes` layout of
     // style.css), measured again whenever a panel changes size.
     const GAP = 16;
     const lanes = typeof ResizeObserver === 'function' ? new ResizeObserver((entries) => {
       if (!host.isConnected) return;
-      for (const e of entries) e.target.style.setProperty('--rows', String(Math.ceil(e.target.offsetHeight) + GAP));
+      for (const e of entries) {
+        fitNames(e.target);
+        e.target.style.setProperty('--rows', String(Math.ceil(e.target.offsetHeight) + GAP));
+      }
       host.classList.add('lanes');
     }) : null;
 
