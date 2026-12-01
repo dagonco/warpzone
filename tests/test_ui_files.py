@@ -294,6 +294,15 @@ class UiFilesTest(unittest.TestCase):
         clashes = {name: sorted(values) for name, values in displays.items() if len(values) > 1}
         self.assertEqual(clashes, {}, "one class name with two layouts; rename one of them")
 
+    def test_a_named_grid_area_is_set_inside_its_grid_only(self):
+        # `.sc-f { grid-area: f }` was meant for the home page's console card; on the Consoles
+        # page the same class sits in another grid, where the unknown area name added an implicit
+        # column and squeezed the progress bar, the disk and the History button side by side.
+        for selector, body in top_level_rules(read("style.css")):
+            if re.search(r"(?:^|;)\s*grid-area\s*:\s*[a-z]", body):
+                for one in selector.split(","):
+                    self.assertRegex(one.strip(), r"\S[\s>]+\S", f"{one.strip()}: scope it")
+
     def test_an_element_does_not_carry_two_layouts(self):
         # The game page's achievements badge was `badge ach`: `.ach` is the achievement tile, a
         # grid, and the later rule turned the badge into a wide box with its text pushed away
