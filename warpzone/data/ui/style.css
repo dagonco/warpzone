@@ -381,7 +381,8 @@ a.badge:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
 .tl .t { display: block; margin-top: 7px; font: 800 13px/1.25 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl .s { display: block; font: 600 10px/1.4 var(--mono); letter-spacing: .03em; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.4em; }
 .tile:hover .t { color: var(--c); }
-.artw .b-ra, .artw .b-sys, .artw .rg { position: absolute; z-index: 2; max-width: calc(50% - 8px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artw .b-ra, .artw .rg { position: absolute; z-index: 2; max-width: calc(50% - 8px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artw .b-sys { position: absolute; z-index: 2; white-space: nowrap; }
 .b-ra, .b-sys { display: inline-flex; align-items: center; gap: 4px; padding: 3px 5px; background: rgba(0, 0, 0, .86); border: 1px solid var(--line2); font: 800 10px/1 var(--mono); letter-spacing: .04em; }
 .b-play { position: absolute; z-index: 2; right: 5px; top: 5px; display: flex; gap: 3px; max-width: calc(50% - 8px); }
 .b-play > span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 5px; background: rgba(0, 0, 0, .86); border: 1px solid var(--line2); font: 800 10px/1 var(--mono); letter-spacing: .02em; color: var(--text); --is: 9px; }
@@ -390,6 +391,7 @@ a.badge:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
 .tile.resume .s.when b { color: var(--text); font-weight: 800; }
 .b-ra { left: 5px; top: 5px; color: var(--amber); border-color: rgba(255, 182, 39, .5); --is: 10px; }
 .b-sys { right: 5px; bottom: 5px; color: var(--c); border-color: var(--c); }
+.b-sys.long { font-size: 9px; letter-spacing: 0; }
 .artw .rg { left: 5px; bottom: 5px; }
 .tile.skeleton .artw { background: #0b0916; }
 

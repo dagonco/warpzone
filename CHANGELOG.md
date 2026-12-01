@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - The library UI's game page treats achievements the same whatever their source. A game shows an achievements badge only when it has achievements: `RA` with its count when RetroAchievements has some, and `Trophies` with the earned and total trophies when it carries PS3, PS4 or PS Vita trophy sets (it scrolls to them). The "not found", "not hashed yet" and "no list" badges are gone. RetroAchievements and each trophy set now have an **Achievements** panel of one design, with the source (`RetroAchievements`, `PS3 trophies`, ...) as its subtitle, and the same words: `N / M earned`, the filter All, Earned and Locked, and `Earned <date>` or `Locked` on each tile (RetroAchievements said "unlocked").
 
+### Fixed
+
+- The library UI no longer cuts a long system code in the chip over a game's cover (`ATARIJAGUAR` showed as `ATARIJAGUA`): the chip grows with its text and uses a smaller type for a long code.
+
 ## [0.4.0rc10] - 2026-11-30
 
 ### Added

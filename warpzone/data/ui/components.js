@@ -100,6 +100,13 @@
     }, icon('trophy'), 'Trophies ', `${earned.toLocaleString('en-US')}/${count.toLocaleString('en-US')}`);
   }
 
+  // The system's code over a cover. It is never cut: the chip grows with its text and, for a long
+  // code (`atarijaguar`, `wonderswancolor`), a smaller type keeps it clear of the region chip.
+  function sysChip(system) {
+    const code = systemCode(system);
+    return h('span', { class: 'b-sys' + (code.length > 8 ? ' long' : ''), title: systemName(system) }, code);
+  }
+
   // ===== console status ====================================================================
 
   // One status per console, from the progress poll and the state of its whitelist. `key` drives
@@ -277,7 +284,7 @@
           playMarks(g.play),
           regionChip(g.region && g.region.length ? g.region : t.region),
           queueMark(g.id),
-          o.sys ? h('span', { class: 'b-sys', title: systemName(system) }, systemCode(system)) : null),
+          o.sys ? sysChip(system) : null),
         h('span', { class: 't' }, t.name),
         h('span', { class: 's' }, sub || ' ')),
       slots(ref));
@@ -296,7 +303,7 @@
       h('a', { class: 'tl', href: gameHref(r.system, r.id), dataset: { fk: 'rc:' + r.id }, title: `${t.full} (${systemName(r.system)})` },
         h('span', { class: 'artw' },
           artBox({ id: r.id, system: r.system, has }),
-          h('span', { class: 'b-sys', title: systemName(r.system) }, systemCode(r.system))),
+          sysChip(r.system)),
         h('span', { class: 't' }, t.name),
         h('span', { class: 's when', title: formatMoment(r.last) },
           r.device ? h('b', { title: r.device }, consoleCode(r.device)) : null, r.device && when ? ' · ' : '', when || (r.device ? '' : ' ')),
@@ -326,7 +333,7 @@
       h('a', { class: 'tl', href: gameHref(r.system, r.id), dataset: { fk: `rec-${shelf}:${r.id}` }, title: `${t.full} (${systemName(r.system)})` },
         h('span', { class: 'artw' },
           artBox({ id: r.id, system: r.system, has }),
-          h('span', { class: 'b-sys', title: systemName(r.system) }, systemCode(r.system))),
+          sysChip(r.system)),
         h('span', { class: 't' }, t.name),
         h('span', { class: 's when', title: when || line1 }, line1 || ' '),
         h('span', { class: 's' }, line2 || ' ')));
