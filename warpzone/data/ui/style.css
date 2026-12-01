@@ -576,7 +576,7 @@ button.notch:disabled { cursor: not-allowed; opacity: .5; }
 .mcard { position: relative; display: flex; flex-direction: column; max-width: 320px; min-width: 0; padding: 0 0 10px; overflow: hidden; background: radial-gradient(ellipse at 50% 105%, color-mix(in srgb, var(--c) 24%, transparent), transparent 70%), #090714; border: 2px solid var(--line); box-shadow: 4px 4px 0 #000; }
 .mcard.phys { border-color: var(--c); box-shadow: 4px 4px 0 #000, 0 0 22px -8px var(--glow); }
 .mcard figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 12px; border-bottom: 2px solid var(--line); background: rgba(0, 0, 0, .35); }
-.mcard figcaption b { font: 900 11px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; }
+.mcard figcaption b { font: 900 11px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; }
 .mcard figcaption span { min-width: 0; font: 600 10px/1 var(--mono); letter-spacing: .06em; color: var(--mute); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mc-img { position: relative; z-index: 1; display: block; height: 168px; margin: 8px 12px 4px; }
 .mc-img .art img { object-fit: contain; transition: transform .25s ease; }
@@ -983,6 +983,7 @@ a.dl-path:hover { color: var(--c); text-decoration: underline; }
 @media (max-width: 560px) {
   .lv-full { display: none; }
   .lv-code { display: inline; }
+  .mcard figcaption span { display: none; } /* a media card's caption keeps its label on one line */
   .lv-code.long { font-size: 9px; letter-spacing: 0; } /* `WONDERSWANCOLOR` stays whole, as over a cover */
 }
 
