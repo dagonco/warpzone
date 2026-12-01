@@ -509,6 +509,10 @@ button.notch:disabled { cursor: not-allowed; opacity: .5; }
 .pagehead h1, .shead h1 { font: 900 clamp(26px, 3vw, 38px)/1 var(--display); text-transform: uppercase; text-shadow: 0 0 22px rgba(56, 249, 255, .35), 3px 3px 0 #000; }
 .pagehead .sub { font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
 .devs { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; align-items: start; }
+/* Panels stack in their column (masonry): once the page has measured them, a row is 1px and each
+   panel spans its own height plus the gap, so a short panel does not leave a hole beside a tall one. */
+.devs.lanes { grid-auto-rows: 1px; row-gap: 0; }
+.devs.lanes > .dev { grid-row-end: span var(--rows, 1); margin-bottom: 16px; }
 .dev { --c: var(--lc); border-color: color-mix(in srgb, var(--lc) 40%, var(--line)); }
 .dev > h2 { min-width: 0; }
 .dev > h2 i { width: 11px; height: 11px; background: var(--lc); box-shadow: 0 0 8px var(--lc); }
