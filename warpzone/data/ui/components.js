@@ -60,28 +60,44 @@
         icon('play'), h('span', { 'aria-hidden': 'true' }, plays.toLocaleString('en-US')), h('span', { class: 'sr-only' }, `Played ${plural(plays, 'time')}`)) : null);
   }
 
-  // The RetroAchievements badge. Text only, by design (no RA images are fetched or shipped).
-  const RA_TEXT = {
-    supported: 'Achievements',
-    linked: 'Known to RetroAchievements, no achievements yet',
-    'not-linked': 'Not found in RetroAchievements',
-    'no-hash': 'Not hashed yet',
-    'no-list': 'No RetroAchievements list for this system',
-  };
+  // The achievements badge of a game page, the same style for every source. Text only, by
+  // design (no RA images are fetched or shipped). A game with no achievements shows none: RA
+  // knowing the game, not finding it or not having hashed it yet are not achievements.
+  const RA_TEXT = { supported: 'Achievements' };
 
   function raBadge(ra) {
     const info = typeof ra === 'string' ? { state: ra } : (ra || {});
-    if (!info.state) return null;
-    let text = RA_TEXT[info.state] || info.state;
-    if (info.state === 'supported' && info.achievements != null) {
+    if (info.state !== 'supported') return null;
+    let text = RA_TEXT.supported;
+    if (info.achievements != null) {
       text = `${plural(info.achievements, 'achievement')}${info.points != null ? ', ' + plural(info.points, 'point') : ''}`;
     }
-    const cls = 'badge ra' + (info.state === 'supported' ? '' : ' off');
     const body = [icon('trophy'), 'RA ', text];
-    if (info.state === 'supported' && info.url) {
-      return h('a', { class: cls, href: info.url, target: '_blank', rel: 'noopener noreferrer' }, body);
+    if (info.url) {
+      return h('a', { class: 'badge ra', href: info.url, target: '_blank', rel: 'noopener noreferrer' }, body);
     }
-    return h('span', { class: cls, title: RA_TEXT[info.state] }, body);
+    return h('span', { class: 'badge ra', title: RA_TEXT.supported }, body);
+  }
+
+  // The same badge for a game with native trophy sets: the trophies earned of all its sets. It
+  // scrolls to the first trophies panel of the page (`scrollTo` is the id of that panel).
+  function trophyBadge(sets, scrollTo) {
+    const list = Array.isArray(sets) ? sets : [];
+    if (!list.length) return null;
+    let count = 0;
+    let earned = 0;
+    for (const set of list) {
+      const items = Array.isArray(set.list) ? set.list : [];
+      count += Number.isFinite(set.count) ? set.count : items.length;
+      earned += Number.isFinite(set.earned) ? set.earned : items.filter((t) => t.unlocked).length;
+    }
+    return h('button', {
+      type: 'button', class: 'badge ra', title: 'Show the trophies of this game',
+      onclick: () => {
+        const el = scrollTo ? document.getElementById(scrollTo) : null;
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
+      },
+    }, icon('trophy'), 'Trophies ', `${earned.toLocaleString('en-US')}/${count.toLocaleString('en-US')}`);
   }
 
   // ===== console status ====================================================================
@@ -446,7 +462,7 @@
   }
 
   W.ui = {
-    gameHref, systemHref, systemTint, artBox, regionChip, raBadge, RA_TEXT,
+    gameHref, systemHref, systemTint, artBox, regionChip, raBadge, trophyBadge, RA_TEXT,
     statusOf, paintProgress, pnode, segs, led,
     queueMark, paintQueueMarks,
     devicesOf, paintSlot, paintSlots, slotBtn, slots, tile, resumeCard, recCard, diskMeter, playMarks, skeletonTiles,
