@@ -920,7 +920,7 @@ a.dl-path:hover { color: var(--c); text-decoration: underline; }
   .fld input, .fld select { font-size: 16px; }
   .fld select { flex: 1; }
   .result { margin-left: 0; }
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 2px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(min(160px, calc(50% - 1px)), 1fr)); gap: 4px 2px; } /* two on a phone, more on a tablet */
   .slot { height: 38px; font-size: 10px; }
   .slots { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
 
