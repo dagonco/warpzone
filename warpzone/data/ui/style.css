@@ -275,11 +275,12 @@ a.badge:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
 .blurb { margin: 16px 0 0; max-width: 56ch; color: #cbc8ea; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px 14px; margin-top: 22px; }
 .hero-dots { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 18px; }
-.hero-dots button { position: relative; width: 38px; height: 28px; padding: 0; background: transparent; border: 0; }
+/* The tiles narrow down to 22px before one wraps, so eight of them and the pause fit a phone. */
+.hero-dots button { position: relative; flex: 1 1 0; min-width: 22px; max-width: 38px; height: 28px; padding: 0; background: transparent; border: 0; }
 .hero-dots button::before { content: ""; position: absolute; left: 2px; right: 2px; top: 7px; height: 14px; background: #1a1535; border: 2px solid var(--line2); box-shadow: 2px 2px 0 #000; }
 .hero-dots button[aria-current="true"]::before { background: var(--c); border-color: var(--c); box-shadow: 2px 2px 0 #000, 0 0 12px var(--glow); }
 .hero-dots button:hover::before { border-color: var(--c); }
-.hero-dots .hero-pause { --is: 12px; display: grid; place-items: center; width: 38px; margin-left: 8px; padding-top: 4px; color: var(--dim); } /* centred on the 14px tiles (top 7px) */
+.hero-dots .hero-pause { --is: 12px; display: grid; place-items: center; flex: none; width: 38px; margin-left: 8px; padding-top: 4px; color: var(--dim); } /* centred on the 14px tiles (top 7px) */
 .hero-dots .hero-pause::before { display: none; }
 .hero-dots .hero-pause:hover { color: var(--c); }
 
