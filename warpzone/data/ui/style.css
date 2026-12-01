@@ -127,6 +127,16 @@ main { padding: 6px var(--pad) 36px 14px; flex: 1; width: 100%; max-width: 1480p
 /* More consoles than the header has room for scroll sideways instead of covering the chips; the
    padding keeps the pixel shadows, the negative margin the vertical centring. */
 .leds { display: flex; gap: 8px; margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 0 4px 4px 0; margin-bottom: -4px; }
+/* A fade marks an edge with more lamps beyond it. The scroll timeline exists only while the lamps
+   overflow, so with room for all of them there is no fade; a browser without scroll timelines
+   shows none either. */
+@property --fade-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.leds { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); }
+@supports (animation-timeline: scroll()) {
+  .leds { animation: leds-fade linear both; animation-timeline: scroll(self inline); }
+}
+@keyframes leds-fade { 0% { --fade-l: 0px; --fade-r: 32px; } 8% { --fade-l: 32px; } 92% { --fade-r: 32px; } 100% { --fade-l: 32px; --fade-r: 0px; } }
 .led {
   display: flex; align-items: center; gap: 9px; padding: 6px 11px 6px 9px; min-height: 42px;
   background: #000; border: 2px solid var(--line); box-shadow: 3px 3px 0 #000;
@@ -963,6 +973,10 @@ a.dl-path:hover { color: var(--c); text-decoration: underline; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  /* The lamps' fade follows the scroll and does not move by itself, so it stays. */
+  @supports (animation-timeline: scroll()) {
+    .leds { animation-name: leds-fade !important; animation-fill-mode: both !important; animation-timeline: scroll(self inline) !important; }
+  }
 }
 
 /* Narrow phones: a system's code stands for its name in a console's lever (the name is in the title). */
