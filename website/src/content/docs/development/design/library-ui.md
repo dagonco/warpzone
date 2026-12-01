@@ -303,8 +303,9 @@ CD-i). A system outside the table has no hash, no list and the `no-list` state.
 The badge state of a game (`catalog.ra_state`, pure, from `ra` and the cached list) is one of:
 `no-hash`, `no-list` (the console is not in `ra.CONSOLE_IDS` or no list is cached), `not-linked`,
 `linked` (the hash is RA's but the game has no achievements yet) and `supported` (with the count
-and points, and the link `https://retroachievements.org/game/<id>`). The page never loads an
-image from RA's servers (its policy forbids it); the badge images it shows are cached on the hub
+and points, and the link `https://retroachievements.org/game/<id>`). Only `supported` shows on the
+game page, as a badge; a game with no achievements shows none, so the other four states are not
+drawn there. The page never loads an image from RA's servers (its policy forbids it); the badge images it shows are cached on the hub
 and served by the API (see below). No RA logo is shipped.
 
 ### Achievements and progress
@@ -364,7 +365,7 @@ the pauses, the downloads and the guarded writes.
 
 The trophies a console earns in an emulator that keeps the console's own trophy files reach the
 hub through the trophy save folders (see [Profiles](/warpzone/development/design/profiles/)), and the UI
-shows them next to RetroAchievements: a Trophies view, a panel on the game page and a block of
+shows them next to RetroAchievements: a Trophies view, an Achievements panel per set on the game page and a block of
 the home page's records: the PS3 through RPCS3, the PS4 through shadPS4 and the PS Vita through
 Vita3K, each read by a parser of its own that ends in the same set. RetroAchievements hides nothing, but a PlayStation does: a hidden trophy that is not earned yet shows without its
 name, its detail and its icon.
@@ -676,19 +677,26 @@ with the genres, developer and year it shares with X; each is hidden when empty)
   scrape has them, a switch per console and for all of them, the play history (plays, last
   played and playtime in all, and per console with its favourite star), the saves the hub holds
   (battery save, number of states, last save, emulator; nothing when none was found), the
-  metadata, and the achievements wall. The wall draws the badges the API serves (the unlocked
-  image for an unlocked achievement, the locked one for the rest, and a plain tile where the
-  image answers `404`), with title, description, points, rarity, a hardcore mark and the unlock
-  date, a progress bar and the award (beaten, completed or mastered). It shows only what is
-  known: with `available: false` it says the list is not downloaded and shows the totals; with
-  `progress: null` it lists the achievements without marking any; with `dates: false` it shows
-  the counts from the summary and leaves the tiles unmarked. The filter (all, unlocked, locked)
-  exists only when the dates are known, and a long list shows the first 48 until asked. Then a
-  Trophies panel for each [trophy set](#trophies) the game carries (a PS3 disc, a PS4 game, a PS Vita app), built like the
-  achievements wall: the earned count and a bar, a chip per grade (earned of total), the filter
-  (all, earned, locked) and a tile per trophy with its icon, name, detail, grade and the day it
-  was earned; a hidden trophy not earned yet is a tile that says so, without an icon. At the
-  very end, set apart, a "Delete from the hub" button opens the
+  metadata, and the achievements. Under the title, one badge says the game has achievements:
+  `RA` with the count and points when RetroAchievements has some, and `Trophies` with the earned
+  and total trophies of all its sets when it carries [trophy sets](#trophies) (it scrolls to the
+  first trophies panel); a game with neither shows no badge. Every source has one Achievements
+  panel of the same design, in sequence and never merged: RetroAchievements first, then one
+  per trophy set. The heading is `Achievements` and its right side names the source
+  (`RetroAchievements`, `PS3 trophies`, `PS4 trophies`, `PS Vita trophies`, with the set's title
+  after it when the game has several sets). Each has the summary (`N / M earned`), a bar, the
+  filter (All, Earned, Locked) and a wall of tiles that say `Earned <date>` or `Locked`; a long
+  list shows the first 48 until asked. The RetroAchievements wall draws the badges the API serves
+  (the unlocked image for an earned achievement, the locked one for the rest, and a plain tile
+  where the image answers `404`), with title, description, points, rarity, a hardcore mark and
+  the date, the points, the award (beaten, completed or mastered) and a link to the game on RA.
+  It shows only what is known: with `available: false` it says the list is not downloaded and
+  shows the totals; with `progress: null` it lists the achievements without marking any; with
+  `dates: false` it shows the counts from the summary and leaves the tiles unmarked. The filter
+  exists only when the dates are known. A trophy set's panel also has a chip per grade (earned
+  of total) and, per trophy, its icon, name, detail and grade; a hidden trophy not earned yet is
+  a tile that says so, without an icon. The Trophies view and a set's page show the same panel
+  under the heading `Trophies`. At the very end, set apart, a "Delete from the hub" button opens the
   [deletion dialog](#the-dry-run-and-the-confirmation).
 - **Trash:** reached from the header, from `GET /api/v1/trash`: one row per entry (title,
   system, date of the deletion, size, days left, and a mark on an incomplete entry) with
@@ -704,7 +712,7 @@ with the genres, developer and year it shares with X; each is hidden when empty)
   title, system, the library games that carry it or a note that none does, the chips, the
   earned count and a bar, how long ago the last trophy came), the latest first. A row opens the
   set's page (`#/trophies/<system>/<npcommid>`, from `GET /api/v1/trophies/{system}/{npcommid}`):
-  its title and detail, links to its games, and the same Trophies panel as the game page. With
+  its title and detail, links to its games, and the same panel as the game page. With
   no set it says how trophies reach the hub.
 - **Search:** results grouped by title key across systems, with the same per-console switches.
 - **Play queue:** an "Up next" section on the home page, a "Play queue" panel on the game page

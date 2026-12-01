@@ -1148,7 +1148,7 @@
     const when = a.unlocked ? a.unlocked.softcore || a.unlocked.hardcore : null;
     const hard = !!(a.unlocked && a.unlocked.hardcore);
     const rarity = a.rarity && players > 0 && typeof a.rarity.percent === 'number' ? a.rarity : null;
-    const status = state === 'unlocked' ? `Unlocked${hard ? ' in hardcore' : ''}${when ? ' ' + formatDay(when) : ''}` : state === 'locked' ? 'Locked' : '';
+    const status = state === 'unlocked' ? `Earned${hard ? ' in hardcore' : ''}${when ? ' ' + formatDay(when) : ''}` : state === 'locked' ? 'Locked' : '';
     return h('li', { class: 'ach ' + state + (hard ? ' hc' : ''), title: a.description || null },
       badge,
       h('div', { class: 'ai' },
@@ -1156,14 +1156,14 @@
         a.description ? h('span', { class: 'ad' }, a.description) : null,
         h('span', { class: 'am' },
           Number.isFinite(a.points) ? h('span', { class: 'pts' }, h('b', null, String(a.points)), ' pts') : null,
-          rarity ? h('span', { class: 'rar', title: `${rarity.percent}% of the players unlocked it; ${rarity.hardcore_percent}% of the hardcore players did in hardcore` },
+          rarity ? h('span', { class: 'rar', title: `${rarity.percent}% of the players earned it; ${rarity.hardcore_percent}% of the hardcore players did in hardcore` },
             `${rarity.percent}%`, h('i', null, ' ' + rarityLabel(rarity.percent))) : null,
-          hard ? h('span', { class: 'hcm', title: 'Unlocked in hardcore mode' }, 'HC') : null,
+          hard ? h('span', { class: 'hcm', title: 'Earned in hardcore mode' }, 'HC') : null,
           a.type ? h('span', { class: 'aty' }, a.type.replace('_', ' ')) : null),
         status ? h('span', { class: 'astat', title: when ? formatMoment(when) : null }, status) : null));
   }
 
-  // The achievements of a game: the progress bar and award, and the wall of badges. It says
+  // The RetroAchievements of a game, as the page's Achievements panel: the progress bar and award, and the wall of badges. It says
   // what is not known (no list downloaded, no user, no unlock dates) instead of guessing. The
   // filter and how many are shown live in `st`, which the page keeps between repaints.
   function achievementsPanel(d, st, repaint) {
@@ -1181,7 +1181,7 @@
     const head = [];
     if (unlocked != null && count) {
       head.push(h('div', { class: 'ach-sum' },
-        h('span', null, h('b', null, fmt(unlocked)), ` / ${fmt(count)} unlocked`),
+        h('span', null, h('b', null, fmt(unlocked)), ` / ${fmt(count)} earned`),
         typeof tot.points_unlocked === 'number' ? h('span', null, h('b', null, fmt(tot.points_unlocked)), ` / ${fmt(tot.points)} points`) : null,
         hardcore ? h('span', null, h('b', null, fmt(hardcore)), ' in hardcore') : null,
         progress.profile ? h('a', { class: 'ach-user', href: progress.profile, target: '_blank', rel: 'noopener noreferrer' }, progress.user) : null),
@@ -1201,9 +1201,9 @@
     if (!ach.available) {
       notes.push('The hub has not downloaded the achievements of this game yet. They arrive with its next RetroAchievements run.');
     } else if (!progress) {
-      notes.push('No RetroAchievements user is set on the hub (the [ra] user setting), so what you unlocked is not shown.');
+      notes.push('No RetroAchievements user is set on the hub (the [ra] user setting), so what you earned is not shown.');
     } else if (!dates) {
-      notes.push('The dates of your unlocks are not downloaded yet, so the badges below are not marked. The counts come from your RetroAchievements summary.');
+      notes.push('The dates of what you earned are not downloaded yet, so the badges below are not marked. The counts come from your RetroAchievements summary.');
     }
 
     let wall = null;
@@ -1219,7 +1219,7 @@
       }, h('span', { class: 'tick' }), `${label} ${n}`);
       wall = [
         dates ? h('div', { class: 'ach-tabs seg', role: 'group', 'aria-label': 'Show achievements' },
-          tab('all', 'All', list.length), tab('unlocked', 'Unlocked', nUnlocked), tab('locked', 'Locked', list.length - nUnlocked)) : null,
+          tab('all', 'All', list.length), tab('unlocked', 'Earned', nUnlocked), tab('locked', 'Locked', list.length - nUnlocked)) : null,
         h('ul', { class: 'ach-wall' }, visible.map((a) => achievementTile(a, state(a), ach.players))),
         shown.length > visible.length
           ? h('button', {
@@ -1229,8 +1229,8 @@
           : null,
       ];
     }
-    return h('section', { class: 'panel ach-panel', 'aria-label': 'Achievements' },
-      h('h2', null, h('i'), 'Achievements', h('span', null, ach.available && count ? `${fmt(count)} to win` : '')),
+    return h('section', { class: 'panel ach-panel', 'aria-label': 'Achievements: RetroAchievements' },
+      h('h2', null, h('i'), 'Achievements', h('span', null, 'RetroAchievements')),
       h('div', { class: 'pbody' },
         head,
         ...notes.map((n) => h('p', { class: 'mute small ach-note' }, n)),
@@ -1276,9 +1276,12 @@
         h('span', { class: 'astat', title: t.time ? formatMoment(t.time) : null }, status)));
   }
 
-  // The trophies of one set: the progress bar, the chips per grade and the wall. The filter and
-  // how many are shown live in `st`, which the page keeps between repaints.
-  function trophiesPanel(set, st, repaint, heading) {
+  // The trophies of one set, laid out like the RetroAchievements panel: the progress bar, the
+  // chips per grade and the wall. The filter and how many are shown live in `st`, which the page
+  // keeps between repaints. `o.heading` is the panel's title, `o.source` its subtitle (the
+  // system's code by default) and `o.id` the id the game's trophies badge scrolls to.
+  function trophiesPanel(set, st, repaint, o) {
+    const heading = o.heading;
     const list = Array.isArray(set.list) ? set.list : [];
     const earned = list.filter((t) => t.unlocked).length;
     const filter = st.filter || 'all';
@@ -1288,8 +1291,8 @@
       type: 'button', class: 'tog', 'aria-pressed': String(filter === key), dataset: { fk: `tf:${set.npcommid}:${key}` },
       onclick: () => { st.filter = key; st.limit = 48; repaint(`tf:${set.npcommid}:${key}`); },
     }, h('span', { class: 'tick' }), `${label} ${n}`);
-    return h('section', { class: 'panel ach-panel tro-panel', 'aria-label': heading },
-      h('h2', null, h('i'), heading, h('span', null, systemCode(set.system))),
+    return h('section', { class: 'panel ach-panel tro-panel', id: o.id || null, 'aria-label': o.source ? `${heading}: ${o.source}` : heading },
+      h('h2', null, h('i'), heading, h('span', null, o.source || systemCode(set.system))),
       h('div', { class: 'pbody' },
         h('div', { class: 'ach-sum' },
           h('span', null, h('b', null, fmt(earned)), ` / ${fmt(list.length)} earned`),
@@ -1297,7 +1300,7 @@
           h('span', { class: 'tro-id' }, set.npcommid)),
         h('div', { class: 'ach-bar', 'aria-hidden': 'true' }, h('i', { vars: { w: String(list.length ? Math.min(1, earned / list.length) : 0) } })),
         gradeChips(set.grades),
-        list.length ? h('div', { class: 'ach-tabs seg', role: 'group', 'aria-label': 'Show trophies' },
+        list.length ? h('div', { class: 'ach-tabs seg', role: 'group', 'aria-label': `Show ${heading.toLowerCase()}` },
           tab('all', 'All', list.length), tab('unlocked', 'Earned', earned), tab('locked', 'Locked', list.length - earned)) : null,
         h('ul', { class: 'ach-wall' }, visible.map((t) => trophyTile(set, t))),
         shown.length > visible.length
@@ -1306,6 +1309,28 @@
             onclick: () => { st.limit = shown.length; repaint('tro-more:' + set.npcommid); },
           }, `Show all ${fmt(shown.length)}`)
           : null));
+  }
+
+  // The id of the first trophies panel of a game page, which the game's trophies badge scrolls to.
+  const TROPHIES_ID = 'game-trophies';
+  const TROPHY_SOURCE = { ps3: 'PS3 trophies', ps4: 'PS4 trophies', psvita: 'PS Vita trophies' };
+
+  // The Achievements panels of a game page, one per source and all of the same design: the
+  // RetroAchievements one, then one for each native trophy set (a PS3 disc, a PS4 game, a PS Vita
+  // app). The lists are never merged. `walls` keeps the filter and the length of each between
+  // repaints: `ra` for RetroAchievements and `trophies` (a Map by NPCommID) for the sets.
+  function achievementPanels(d, walls, repaint) {
+    const sets = Array.isArray(d.trophies) ? d.trophies : [];
+    return [
+      achievementsPanel(d, walls.ra, repaint),
+      ...sets.map((set, i) => {
+        if (!walls.trophies.has(set.npcommid)) walls.trophies.set(set.npcommid, { filter: 'all', limit: 48 });
+        const source = TROPHY_SOURCE[set.system] || `${systemName(set.system)} trophies`;
+        return trophiesPanel(set, walls.trophies.get(set.npcommid), repaint, {
+          heading: 'Achievements', source: sets.length > 1 ? `${source}: ${set.title}` : source, id: i === 0 ? TROPHIES_ID : null,
+        });
+      }),
+    ].filter(Boolean);
   }
 
   // One row of the trophies page: the set's icon, title, games, chips and bar.
@@ -1392,7 +1417,7 @@
           ? h('p', { class: 'tro-games' }, 'In the library: ', games.flatMap((g, i) => [i ? ', ' : null,
             h('a', { href: ui.gameHref(g.system, g.id), dataset: { fk: 'tg:' + g.id } }, parseTitle(g.title).name)]))
           : h('p', { class: 'mute small' }, 'No game of the library carries this trophy list on its disc.'),
-        trophiesPanel(data, wall, (focus) => { paint(); restoreFocus(focus); }, 'Trophies'));
+        trophiesPanel(data, wall, (focus) => { paint(); restoreFocus(focus); }, { heading: 'Trophies' }));
       document.title = `${data.title} - warpzone library`;
       restoreFocus(fk);
     }
@@ -1517,7 +1542,8 @@
       h('dl', { class: 'facts pbody' }, rows));
   }
 
-  // The chips under the title: system, regions, languages, the verified seal, achievements.
+  // The chips under the title: system, regions, languages, the verified seal, achievements (only
+  // when the game has some: RetroAchievements it is supported by, or native trophy sets).
   function gameBadges(d, sys, t, locked) {
     const regions = Array.isArray(d.region) ? d.region.filter(Boolean) : [];
     const langs = Array.isArray(d.languages) ? d.languages.filter(Boolean) : [];
@@ -1529,7 +1555,8 @@
       d.verified === true ? h('span', { class: 'badge seal', title: 'Verified dump: matched to a DAT by its content when it was filed' + (d.dat ? ' (' + d.dat + ')' : '') },
         icon('check'), 'Verified') : null,
       d.play && d.play.totals && d.play.totals.fav === true ? h('span', { class: 'badge fav', title: 'Favourite' }, icon('star'), 'Favourite') : null,
-      d.ra ? ui.raBadge(d.ra) : null,
+      ui.raBadge(d.ra),
+      ui.trophyBadge(d.trophies, TROPHIES_ID),
       d.size ? h('span', { class: 'badge reg' }, formatBytes(d.size)) : null,
       locked ? h('span', { class: 'badge warn' }, 'Cannot be changed from the UI') : null);
   }
@@ -1656,11 +1683,7 @@
           facts.length ? h('section', { class: 'panel', 'aria-label': 'Game data' }, h('h2', null, h('i'), 'Game data'), h('dl', { class: 'facts pbody' }, facts)) : null,
           savesPanel(d),
           filesPanel(parts)),
-        ...[achievementsPanel(d, wall, (focus) => { paint(false); restoreFocus(focus); })].filter(Boolean),
-        ...(Array.isArray(d.trophies) ? d.trophies : []).map((set) => {
-          if (!trophyWalls.has(set.npcommid)) trophyWalls.set(set.npcommid, { filter: 'all', limit: 48 });
-          return trophiesPanel(set, trophyWalls.get(set.npcommid), (focus) => { paint(false); restoreFocus(focus); }, d.trophies.length > 1 ? `Trophies: ${set.title}` : 'Trophies');
-        }),
+        ...achievementPanels(d, { ra: wall, trophies: trophyWalls }, (focus) => { paint(false); restoreFocus(focus); }),
         ...(others.length ? [h('section', { class: 'panel', 'aria-label': 'Other versions' }, h('h2', null, h('i'), 'Other versions', h('span', null, String(others.length))),
           h('div', { class: 'vlist pbody' }, others.map((v) => {
             const known = S.byId.get(v.id);
@@ -1779,5 +1802,5 @@
 
   const resetFeatured = () => { featured = null; featuredData.clear(); featuredToken++; };
 
-  W.views = { resetFeatured, viewHome, viewSystems, viewSystem, viewConsoles, viewInbox, viewTrash, viewTrophies, viewTrophySet, viewSearch, viewGame, setPendingScroll, scrollMemory, setMain, localSearch, filterMemory };
+  W.views = { gameBadges, achievementPanels, trophiesPanel, resetFeatured, viewHome, viewSystems, viewSystem, viewConsoles, viewInbox, viewTrash, viewTrophies, viewTrophySet, viewSearch, viewGame, setPendingScroll, scrollMemory, setMain, localSearch, filterMemory };
 })();

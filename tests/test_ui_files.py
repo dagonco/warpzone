@@ -294,6 +294,20 @@ class UiFilesTest(unittest.TestCase):
         clashes = {name: sorted(values) for name, values in displays.items() if len(values) > 1}
         self.assertEqual(clashes, {}, "one class name with two layouts; rename one of them")
 
+    def test_a_system_chip_is_never_cut(self):
+        # `ATARIJAGUAR` once showed as `ATARIJAGUA`: the chip over a cover had a maximum width
+        # and hid what overflowed. A system code is a whole word, so a chip that carries one
+        # sizes to its text, and every one over a cover is built by the one helper that sets
+        # the smaller type for a long code.
+        for selector, body in top_level_rules(read("style.css")):
+            if not re.search(r"\.(?:b-sys|sysb)\b", selector):
+                continue
+            for prop in ("overflow", "text-overflow", "max-width", "width"):
+                self.assertNotRegex(body, rf"(?:^|;)\s*{prop}\s*:", f"{selector}: {prop}")
+        self.assertEqual(read("components.js").count("class: 'b-sys'"), 1)
+        self.assertIn("code.length > 8 ? ' long'", read("components.js"))
+        self.assertRegex(read("style.css"), r"\.b-sys\.long\s*\{[^}]*font-size")
+
     @unittest.skipUnless(shutil.which("node"), "node is not on PATH, so the scripts are not parsed")
     def test_every_script_parses(self):
         # The page loads them as classic scripts (`<script src defer>`, no type="module"). A
