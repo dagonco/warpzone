@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 ### Fixed
 
 - The library UI no longer cuts a long system code in the chip over a game's cover (`ATARIJAGUAR` showed as `ATARIJAGUA`): the chip grows with its text and uses a smaller type for a long code.
+- The library UI no longer shows a system that has no games (a folder with only EmuDeck's placeholder files, such as `roms/model2/`) as a card with 0 games.
 
 ## [0.4.0rc10] - 2026-11-30
 

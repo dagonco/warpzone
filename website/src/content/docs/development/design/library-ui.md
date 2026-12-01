@@ -1692,7 +1692,7 @@ service token and sends its bearer next to it.
 | `GET /healthz` | `{"ok": true, "version": "..."}`, for the container's health check |
 | `POST /api/v1/session` | logs in (above) |
 | `GET /api/v1/devices` | the devices that list `library` |
-| `GET /api/v1/systems` | every system of the catalog, with its state per device |
+| `GET /api/v1/systems` | every system of the catalog that has a game, with its state per device |
 | `GET /api/v1/systems/{system}/games` | every game of a system, compact |
 | `GET /api/v1/games/{id}` | one game in full |
 | `GET /api/v1/games/{id}/media/{kind}` | the game's image or video of that kind (with [byte ranges](#media-and-byte-ranges)), or `404` |
@@ -1792,7 +1792,10 @@ check, it has not been checked.
 `name` is the gamelist's `<name>` when there is one, else the catalog title. `GET /api/v1/systems`
 gives per system `{"system", "games", "size", "devices": {"deck": {"state": "some", "whole":
 false}}}`, where `state` is `all`, `some` or `none` of the games turned on, `unsupported` or
-`unknown` (as for a game) and `whole` says the system has its own line in the whitelist.
+`unknown` (as for a game) and `whole` says the system has its own line in the whitelist. A system
+with no game (a folder that holds only EmuDeck's placeholder files) is left out of this list,
+so it has no card, rail entry or count; `GET /api/v1/systems/{system}/games` still answers for it
+with an empty list.
 
 `GET /api/v1/games/{id}` adds `parts` (path, type, size), `dat`, `meta` (the gamelist fields
 above), `media` (the kinds that exist), `ra` (`{"state", "achievements", "points", "url"}` as
