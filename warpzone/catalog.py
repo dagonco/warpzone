@@ -266,6 +266,52 @@ def _refs(path: str, text: str) -> list[str]:
 
 # ------------------------------------------------------------------ derivation
 
+_DISC = re.compile(r"\(Disc ([1-9][0-9]*)\)")
+
+
+def _disc_of(name: str) -> tuple[str, int] | None:
+    """(the name without its `(Disc N)` group, N), or None for a name with no such group or
+    more than one."""
+    found = list(_DISC.finditer(name))
+    if len(found) != 1:
+        return None
+    m = found[0]
+    return name[: m.start()] + "\0" + name[m.end() :], int(m.group(1))
+
+
+def disc_sets(paths: Iterable[str]) -> list[tuple[str, ...]]:
+    """The loose discs that make one game, each set in disc order: files of one folder whose
+    names differ only in their `(Disc N)` group, discs 1 to N all there (N of 2 or more). See
+    development/design/library-ui.md, "How parts are derived"."""
+    groups: dict[tuple[str, str], dict[int, str]] = {}
+    for path in paths:
+        folder, _, name = path.rpartition("/")
+        found = _disc_of(name)
+        if found is not None:
+            groups.setdefault((folder, found[0]), {})[found[1]] = path
+    return [
+        tuple(discs[n] for n in range(1, len(discs) + 1))
+        for discs in groups.values()
+        if len(discs) > 1 and set(discs) == set(range(1, len(discs) + 1))
+    ]
+
+
+def is_disc_set(game: Game) -> bool:
+    """Whether the game is a set of loose discs (`disc_sets`), its parts the discs."""
+    paths = tuple(p.path for p in game.parts)
+    return (
+        len(paths) > 1 and all(p.type == FILE for p in game.parts) and disc_sets(paths) == [paths]
+    )
+
+
+def _disc_set_title(name: str) -> str:
+    """The title of a set of loose discs: the one of disc 1 without its `(Disc 1)` group."""
+    title = _title(name)
+    m = _DISC.search(title)
+    if m is None:
+        return title
+    return " ".join(x for x in (title[: m.start()].rstrip(), title[m.end() :].lstrip()) if x)
+
 
 def _mame_set_folders(tree: _Tree, folder: str, files: Sequence[Node]) -> dict[str, str]:
     """Zip path -> path of the folder of its disks (`roms/mame/<set>/` beside `<set>.zip`).
@@ -325,6 +371,11 @@ def _default_games(tree: _Tree, system: str, listing: Listing, roots: Sequence[s
                 )
             )
         set_folders = _mame_set_folders(tree, folder, files) if system == "mame" else {}
+        loose = [n.path for n in files if n.path not in claimed and n.path not in set_folders]
+        for discs in disc_sets(loose):
+            claimed.update(discs)
+            title = _disc_set_title(posixpath.basename(discs[0]))
+            games.append(_build(tree, title, discs[0], discs, _gamelist_path(system, discs[0])))
         for node in files:
             if node.path not in claimed:
                 extra = [set_folders[node.path]] if node.path in set_folders else []
@@ -502,6 +553,11 @@ def merge(
             ):
                 part = replace(part, sha1=was.sha1)
             parts.append(part)
+        fresh = serials or {}
+        found = fresh.get(game.primary) or (old.serials if old else ())
+        if is_disc_set(game):  # what `inbox` knows of each disc, as for an `.m3u` folder
+            later = (s for p in game.parts[1:] for s in fresh.get(p.path, ()))
+            found = tuple(dict.fromkeys((*found, *later)))
         named = game.primary in (dat or {})
         marked = game.primary in unverified or (
             old is not None and UNVERIFIED in old.flags and not named
@@ -514,7 +570,7 @@ def merge(
                 added=(old.added if old and old.added else today),
                 dat=(dat or {}).get(game.primary) or (old.dat if old else None),
                 ra=old.ra if old else None,
-                serials=(serials or {}).get(game.primary) or (old.serials if old else ()),
+                serials=found,
             )
         )
     return out
@@ -570,31 +626,47 @@ def _answer(options: frozenset[tuple[str, ...]]) -> tuple[str, ...] | None:
     return next(iter(listed)) if len(listed) == 1 else None
 
 
+def _identify_file(part: Part, index: SerialIndex, dat: str | None) -> tuple[str, ...] | None:
+    """`identify` for one file part: by the stored DAT name, else by SHA-1 and size, else by
+    its name without the extension."""
+    if dat and dat in index.by_name:
+        return _answer(index.by_name[dat])
+    if part.sha1:
+        options = index.by_rom.get((part.size, part.sha1.lower()))
+        found = _answer(options) if options else None
+        if found is not None:
+            return found
+    options = index.by_name.get(_stem(posixpath.basename(part.path)))
+    return _answer(options) if options else None
+
+
+def _union(found: Iterable[tuple[str, ...] | None]) -> tuple[str, ...] | None:
+    """The serials of every disc in disc order, or None when one disc is not identified."""
+    union: list[str] = []
+    for serials in found:
+        if serials is None:
+            return None
+        union.extend(serials)
+    return tuple(dict.fromkeys(union))
+
+
 def identify(game: Game, index: SerialIndex, discs: Sequence[str] = ()) -> tuple[str, ...] | None:
     """The DAT serials of a game by exact identity: the serials when it is identified, `()`
     when it is identified but the DAT lists no serial for it, None when it is not identified
     or the DATs give two different answers. The order of the checks is in
     development/design/library-ui.md, "DAT serials" (`discs`: see `m3u_disc_names`)."""
+    if is_disc_set(game):
+        return _union(
+            _identify_file(part, index, game.dat if n == 0 else None)
+            for n, part in enumerate(game.parts)
+        )
     if game.dat and game.dat in index.by_name:
         return _answer(index.by_name[game.dat])
     primary = next((p for p in game.parts if p.path == game.primary), None)
-    if primary is not None and primary.type == FILE and primary.sha1:
-        options = index.by_rom.get((primary.size, primary.sha1.lower()))
-        found = _answer(options) if options else None
-        if found is not None:
-            return found
     if primary is not None and primary.type == FILE:
-        options = index.by_name.get(_stem(posixpath.basename(game.primary)))
-        return _answer(options) if options else None
+        return _identify_file(primary, index, None)
     if discs and game.primary.lower().endswith(".m3u"):
-        union: list[str] = []
-        for name in discs:
-            options = index.by_name.get(name)
-            found = _answer(options) if options else None
-            if found is None:
-                return None
-            union.extend(found)
-        return tuple(dict.fromkeys(union))
+        return _union(_answer(o) if (o := index.by_name.get(name)) else None for name in discs)
     return None
 
 

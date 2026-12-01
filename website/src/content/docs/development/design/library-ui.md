@@ -128,8 +128,9 @@ several, and a game is on for a console only when every part is.
 - `id` (the key of `games`): the first 16 hex digits of the SHA-256 of `primary`. It stays the
   same as long as the primary part keeps its path, which the library never changes (see the
   non-goals in the [design index](/warpzone/development/design/)). The API names games by it.
-- `primary`: the part that identifies the game (the rom file, the `.m3u` folder, the PS4 game
-  folder, the Vita app folder, the Switch base game).
+- `primary`: the part that identifies the game (the rom file, disc 1 of
+  [loose discs](#how-parts-are-derived), the `.m3u` folder, the PS4 game folder, the Vita app
+  folder, the Switch base game).
 - `parts`: every path the game needs, in the order the derivation below gives. A `file` part has
   `size`, `mtime` (whole seconds) and `sha1`; a `dir` part has the total `size`, the count of
   `files` and the newest `mtime`, and no hash (a PS4 game folder holds thousands of files and tens
@@ -146,7 +147,8 @@ several, and a game is on for a console only when every part is.
   [`catalog --dats`](#dat-serials) pass does, and it fills `serials`, not `dat`.
 - `serials`: the serials the DAT lists for the game (Redump's `serial`; a disc listed once per
   serial gathers them all, and a multi-disc game those of all its discs), in file order, or `[]`.
-  Set by `inbox` like `dat`, kept by a scan, filled for older games by
+  Set by `inbox` like `dat` (for loose discs, the serials `inbox` gives each disc are gathered
+  in disc order, after those the game already had when a later disc is filed), kept by a scan, filled for older games by
   [`catalog --dats`](#dat-serials), and absent in files written before it existed (read as `[]`). A value with commas is split. The [saves index](#saves-per-game) uses them to find a
   Dreamcast game's memory card.
 - `ra`: see [RetroAchievements](#retroachievements).
@@ -170,7 +172,24 @@ which are small) and returns the games. The rules, by system:
   A directory whose name ends in `.m3u` (the multi-disc layout `inbox` writes) is one game with
   one part, the folder; so is a `.ps3` directory in `ps3`. Any other directory is walked, and
   each entry in it follows the same rule. In a folder, a `.cue`, `.gdi` or `.m3u` file claims the
-  files it names as parts of its game (`inbox.resolve_refs`); every other file is a game.
+  files it names as parts of its game (`inbox.resolve_refs`); every other file is a game, except
+  loose discs.
+- **Loose discs.** Files left after that claiming, in one folder, whose names are the same
+  except for one `(Disc N)` group (the Redump form, compared exactly, extension included) are
+  one game when discs 1 to N are all there and N is 2 or more (`catalog.disc_sets`). This is
+  how GameCube games of several discs are kept (Dolphin changes the disc itself, so `inbox`
+  never puts them in an `.m3u` folder), and it applies to any system with the default rule.
+  Disc 1 is the primary part, so the game keeps the `id`, the `gamelist` path, the cover, the
+  scrape and the RA hash it had as a disc of its own; the parts are the discs in disc order,
+  so the whitelist, a deletion and the size take every disc. The title is disc 1's without
+  its `(Disc 1)` group, as the `.m3u` folder `inbox` makes is named. When a disc is missing
+  or the numbers do not run from 1 without a gap, nothing is grouped and each file stays a
+  game, as is a lone `(Disc 1)` file whose other discs carry other tags (Redump's *Metal
+  Gear Solid 3: Subsistence*). The other discs' former games leave the catalog: what was
+  recorded under their paths (play statistics and favourites in the play-state ledgers, an
+  entry and media in the hub gamelist) stays where it is and is not shown on the game, and
+  a play queue entry for one of them offers the grouped game as a candidate, since it has
+  the same title key.
 - **`mame`.** The default rule, plus one: a folder `roms/mame/<set>/` beside a zip
   `roms/mame/<set>.zip` (the same name, compared exactly) is a part of that zip's game, as one
   `dir` part, and is not walked, so the CHD disks a person puts there (the folder MAME looks in
@@ -252,7 +271,9 @@ through `inbox`'s parse cache (`dat.DatLibrary`).
   extension against the DAT game names (`inbox` names a file after its DAT game, so a single CHD
   filed before `dat` was recorded is found this way); else, for an `.m3u` folder, each disc named
   in the playlist inside it, by exact name against the DAT game names, with the union of the
-  discs' serials in disc order, all discs needed. Nothing is
+  discs' serials in disc order, all discs needed. [Loose discs](#how-parts-are-derived) are
+  identified disc by disc with the checks for a single file (the stored `dat` name for disc 1
+  only, since it is disc 1's), with the same union, all discs needed. Nothing is
   compared case-insensitively or cleaned up. A key the DATs give two different serial lists is
   not guessed at. A game the DAT identifies but gives no serial (most No-Intro games) is left as it
   is and counted as `no serial in DAT`; one no DAT identifies is left without serials and counted
@@ -272,7 +293,8 @@ through `inbox`'s parse cache (`dat.DatLibrary`).
 ### RetroAchievements
 
 A game's `ra` is `null` or `{"hash": "<32 hex>", "of": "<part path>", "size": N, "mtime": T}`:
-the RA hash of one part (the primary part; for an `.m3u` folder, its first disc), and the size
+the RA hash of one part (the primary part, which is disc 1 for loose discs; for an `.m3u`
+folder, its first disc), and the size
 and mtime that part had when it was hashed. A part that changed since is hashed again.
 
 `ra.CONSOLE_IDS` maps the ES-DE system folder name under `roms/` to RA's console id (the numbers

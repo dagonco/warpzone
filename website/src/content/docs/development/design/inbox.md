@@ -141,7 +141,8 @@ The contract:
   `<game>.zip` with the rom under its DAT name, always the same bytes for the same game.
   Names are the DAT's game names. A multi-disc game (`(Disc N)` in the DAT name) of a
   CHD system goes in `<game without disc tag>.m3u/` with every disc and a
-  `<game>.m3u` playlist; GameCube discs stay loose files, as in the library. A game is
+  `<game>.m3u` playlist; GameCube discs stay loose files, as in the library, and the catalog makes them one game
+  (see [How parts are derived](/warpzone/development/design/library-ui/#how-parts-are-derived)). A game is
   placed only when every disc the DAT lists is in the item (`incomplete multi-disc`
   otherwise); a disc that is the only one its DAT lists is a plain game.
 - **LibCrypt subchannel files.** Redump ships an `.sbi` with each LibCrypt-protected PAL
