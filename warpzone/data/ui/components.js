@@ -452,7 +452,7 @@
     h('div', { class: 'lv-h' },
       h('span', { class: 'dot' }),
       h('span', { class: 'lv-n', title: o.compact ? systemName(sys) : m.title },
-        o.compact ? [h('span', { class: 'lv-full' }, name), h('span', { class: 'lv-code' }, systemCode(sys))] : name),
+        o.compact ? [h('span', { class: 'lv-full' }, name), h('span', { class: 'lv-code' + (systemCode(sys).length > 8 ? ' long' : '') }, systemCode(sys))] : name),
       count),
     h('div', { class: 'lv-s' },
       h('span', { class: 'lv-st' }, stateLine(m)),

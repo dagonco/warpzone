@@ -337,6 +337,10 @@ class UiFilesTest(unittest.TestCase):
         self.assertEqual(read("components.js").count("class: 'b-sys'"), 1)
         self.assertIn("code.length > 8 ? ' long'", read("components.js"))
         self.assertRegex(read("style.css"), r"\.b-sys\.long\s*\{[^}]*font-size")
+        # The code a console's lever shows on a phone in place of the name is a whole word too.
+        lever = "class: 'lv-code' + (systemCode(sys).length > 8 ? ' long'"
+        self.assertIn(lever, read("components.js"))
+        self.assertRegex(read("style.css"), r"\.lv-code\.long\s*\{[^}]*font-size")
 
     @unittest.skipUnless(shutil.which("node"), "node is not on PATH, so the scripts are not parsed")
     def test_every_script_parses(self):

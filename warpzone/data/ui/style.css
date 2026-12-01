@@ -962,6 +962,7 @@ a.dl-path:hover { color: var(--c); text-decoration: underline; }
 @media (max-width: 560px) {
   .lv-full { display: none; }
   .lv-code { display: inline; }
+  .lv-code.long { font-size: 9px; letter-spacing: 0; } /* `WONDERSWANCOLOR` stays whole, as over a cover */
 }
 
 /* ---------- Play queue (every class here starts with q-) ---------- */
