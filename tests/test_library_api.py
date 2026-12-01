@@ -12,6 +12,7 @@ from warpzone import whitelist as wl
 from warpzone.library_api import (
     ApiError,
     DeviceView,
+    Library,
     RangeNotSatisfiable,
     SystemExtras,
     api_etag,
@@ -140,6 +141,15 @@ class ReadAnswerTests(unittest.TestCase):
         self.assertEqual(found["ps4"]["devices"]["machine"]["state"], "unsupported")
         self.assertEqual(found["psx"]["games"], 4)
         self.assertEqual(found["gba"]["size"], 4000)
+
+    def test_a_system_with_no_games_is_not_listed(self) -> None:
+        lib = Library({**LIB.systems, "model2": {}}, LIB.ra_lists)
+        found = [s["system"] for s in systems_response(lib, CFG, self.views)]
+        self.assertNotIn("model2", found)
+        self.assertEqual(found, ["gba", "gbc", "ps4", "psx"])
+        self.assertEqual(
+            games_response(lib, "model2", CFG, self.views, lambda s: SystemExtras())["games"], []
+        )
 
     def test_games_are_compact_and_sorted(self) -> None:
         found = games_response(LIB, "psx", CFG, self.views, lambda s: SystemExtras())
