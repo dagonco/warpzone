@@ -97,9 +97,11 @@ kbd {
   grid-template-areas: "top top" "rail stage";
   grid-template-rows: auto 1fr;
 }
-.top { grid-area: top; }
-.rail { grid-area: rail; position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; scrollbar-width: none; }
-.stage { grid-area: stage; min-width: 0; display: flex; flex-direction: column; }
+.app > .top { grid-area: top; }
+.app > .rail { grid-area: rail; }
+.app > .stage { grid-area: stage; }
+.rail { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; scrollbar-width: none; }
+.stage { min-width: 0; display: flex; flex-direction: column; }
 main { padding: 6px var(--pad) 36px 14px; flex: 1; width: 100%; max-width: 1480px; margin-inline: auto; }
 .page { animation: enter .28s ease-out both; }
 @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
@@ -108,11 +110,12 @@ main { padding: 6px var(--pad) 36px 14px; flex: 1; width: 100%; max-width: 1480p
 
 /* ---------- Header ---------- */
 .top { display: flex; align-items: center; gap: 18px; padding: 10px var(--pad); border-bottom: 1px solid var(--line); }
-.brand { display: flex; align-items: center; gap: 11px; flex: none; width: calc(var(--rail) - var(--pad) - 18px); }
+/* As wide as the rail, so the search lines up with the page, or as its wordmark when that is wider. */
+.brand { display: flex; align-items: center; gap: 11px; flex: none; min-width: calc(var(--rail) - var(--pad) - 18px); }
 .brand svg { flex: none; }
 .brand-t { font: 900 20px/1 var(--display); letter-spacing: .12em; text-shadow: 3px 3px 0 #000; white-space: nowrap; }
 .brand-t b { color: var(--cyan); font-weight: 900; text-shadow: 0 0 14px rgba(56, 249, 255, .7), 3px 3px 0 #000; }
-.search { position: relative; flex: 1 1 300px; max-width: 460px; display: flex; align-items: center; background: #000; border: 2px solid var(--line2); box-shadow: 3px 3px 0 #000; color: var(--dim); }
+.search { position: relative; flex: 1 1 180px; min-width: 0; max-width: 460px; display: flex; align-items: center; background: #000; border: 2px solid var(--line2); box-shadow: 3px 3px 0 #000; color: var(--dim); }
 .search:focus-within { border-color: var(--cyan); color: var(--cyan); box-shadow: 3px 3px 0 var(--cyan); }
 .s-ic { --is: 15px; margin-left: 12px; display: flex; flex: none; }
 .search input { flex: 1; min-width: 0; background: transparent; border: 0; padding: 10px 12px; font: 600 14px var(--mono); color: var(--text); outline: none; }
@@ -121,7 +124,9 @@ main { padding: 6px var(--pad) 36px 14px; flex: 1; width: 100%; max-width: 1480p
 .search kbd { margin: 0 10px 0 0; flex: none; }
 .search:focus-within kbd { display: none; }
 
-.leds { display: flex; gap: 8px; margin-left: auto; min-width: 0; }
+/* More consoles than the header has room for scroll sideways instead of covering the chips; the
+   padding keeps the pixel shadows, the negative margin the vertical centring. */
+.leds { display: flex; gap: 8px; margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 0 4px 4px 0; margin-bottom: -4px; }
 .led {
   display: flex; align-items: center; gap: 9px; padding: 6px 11px 6px 9px; min-height: 42px;
   background: #000; border: 2px solid var(--line); box-shadow: 3px 3px 0 #000;
@@ -227,7 +232,7 @@ main { padding: 6px var(--pad) 36px 14px; flex: 1; width: 100%; max-width: 1480p
 
 .badge { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 5px 8px; border: 2px solid var(--c); color: var(--c); font: 800 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; --is: 11px; }
 .badge.reg { border-color: var(--line2); color: var(--text); }
-.badge.ach { border-color: var(--amber); color: var(--amber); }
+.badge.ach-badge { border-color: var(--amber); color: var(--amber); }
 button.badge { background: transparent; }
 .badge.warn { border-color: var(--amber); color: var(--amber); }
 a.badge:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
@@ -271,11 +276,12 @@ a.badge:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
 .blurb { margin: 16px 0 0; max-width: 56ch; color: #cbc8ea; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px 14px; margin-top: 22px; }
 .hero-dots { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 18px; }
-.hero-dots button { position: relative; width: 38px; height: 28px; padding: 0; background: transparent; border: 0; }
+/* The tiles narrow down to 22px before one wraps, so eight of them and the pause fit a phone. */
+.hero-dots button { position: relative; flex: 1 1 0; min-width: 22px; max-width: 38px; height: 28px; padding: 0; background: transparent; border: 0; }
 .hero-dots button::before { content: ""; position: absolute; left: 2px; right: 2px; top: 7px; height: 14px; background: #1a1535; border: 2px solid var(--line2); box-shadow: 2px 2px 0 #000; }
 .hero-dots button[aria-current="true"]::before { background: var(--c); border-color: var(--c); box-shadow: 2px 2px 0 #000, 0 0 12px var(--glow); }
 .hero-dots button:hover::before { border-color: var(--c); }
-.hero-dots .hero-pause { --is: 12px; display: grid; place-items: center; width: 38px; margin-left: 8px; padding-top: 4px; color: var(--dim); } /* centred on the 14px tiles (top 7px) */
+.hero-dots .hero-pause { --is: 12px; display: grid; place-items: center; flex: none; width: 38px; margin-left: 8px; padding-top: 4px; color: var(--dim); } /* centred on the 14px tiles (top 7px) */
 .hero-dots .hero-pause::before { display: none; }
 .hero-dots .hero-pause:hover { color: var(--c); }
 
@@ -294,13 +300,16 @@ a.badge:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
   padding: 12px 14px; background: var(--panel); border: 2px solid var(--line); border-left: 4px solid var(--lc); box-shadow: 4px 4px 0 #000;
 }
 .stat:hover { border-color: var(--lc); }
-.bigled { grid-area: led; width: 14px; height: 14px; background: var(--lc); box-shadow: 0 0 0 2px #000, 0 0 9px 2px var(--lc); }
+.bigled { width: 14px; height: 14px; background: var(--lc); box-shadow: 0 0 0 2px #000, 0 0 9px 2px var(--lc); }
 .stat[data-st="downloading"] .bigled { animation: pulse 1.3s ease-in-out infinite; }
-.sc-main { grid-area: nm; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.sc-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
 .stat .nm { min-width: 0; font: 800 13px/1.1 var(--mono); letter-spacing: .1em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stt { flex: none; font: 700 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--lc); white-space: nowrap; }
+.stat .bigled { grid-area: led; }
+.stat .sc-main { grid-area: nm; }
 .stat .segs { grid-area: segs; }
-.sc-f { grid-area: f; min-width: 0; font: 600 11px/1.6 var(--mono); letter-spacing: .04em; color: var(--mute); text-transform: uppercase; overflow-wrap: anywhere; }
+.stat .sc-f { grid-area: f; }
+.sc-f { min-width: 0; font: 600 11px/1.6 var(--mono); letter-spacing: .04em; color: var(--mute); text-transform: uppercase; overflow-wrap: anywhere; }
 .sc-f b { color: var(--text); font-weight: 800; }
 .disk { --dc: var(--cyan); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: center; min-width: 0; font: 600 11px/1.5 var(--mono); letter-spacing: .03em; color: var(--mute); }
 .disk.high { --dc: var(--amber); }
@@ -506,6 +515,7 @@ button.notch:disabled { cursor: not-allowed; opacity: .5; }
 .dev .dn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 0; font-size: 12px; font-weight: 800; color: var(--text); letter-spacing: .12em; }
 .dev > h2 .dstate { flex: none; margin-left: auto; color: var(--lc); }
 .dev-top { display: grid; gap: 9px; margin: 0 14px 12px; }
+.dev-top > .btn { justify-self: start; }
 .dev-levers { display: grid; gap: 8px; margin: 0 14px; }
 
 /* ---------- Search ---------- */
@@ -849,7 +859,7 @@ a.dl-path:hover { color: var(--c); text-decoration: underline; }
   .brand { flex: 1; width: auto; min-width: 0; }
   .brand-t { font-size: 17px; letter-spacing: .08em; }
   .brand svg { width: 22px; height: 22px; }
-  .leds { order: 3; flex: 1 1 100%; margin-left: 0; gap: 6px; overflow-x: auto; padding: 0 4px 4px 0; scrollbar-width: none; }
+  .leds { order: 3; flex: 1 1 100%; margin-left: 0; margin-bottom: 0; gap: 6px; }
   .led { flex: none; min-height: 38px; padding: 6px 9px; }
   .led .nm { font-size: 10px; }
   .chip { padding: 9px; }
@@ -911,7 +921,7 @@ a.dl-path:hover { color: var(--c); text-decoration: underline; }
   .fld input, .fld select { font-size: 16px; }
   .fld select { flex: 1; }
   .result { margin-left: 0; }
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 2px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(min(160px, calc(50% - 1px)), 1fr)); gap: 4px 2px; } /* two on a phone, more on a tablet */
   .slot { height: 38px; font-size: 10px; }
   .slots { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
 
@@ -924,6 +934,7 @@ a.dl-path:hover { color: var(--c); text-decoration: underline; }
   .coin { min-height: 46px; min-width: 88px; }
   .cbulk .btn { min-height: 46px; }
   .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mcard { max-width: none; } /* the two cards fill their columns, flush with the art above */
   .mc-img { height: 130px; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
@@ -952,6 +963,7 @@ a.dl-path:hover { color: var(--c); text-decoration: underline; }
 @media (max-width: 560px) {
   .lv-full { display: none; }
   .lv-code { display: inline; }
+  .lv-code.long { font-size: 9px; letter-spacing: 0; } /* `WONDERSWANCOLOR` stays whole, as over a cover */
 }
 
 /* ---------- Play queue (every class here starts with q-) ---------- */

@@ -140,7 +140,7 @@
             h('a', { class: 'badge', href: ui.systemHref(f.system), title: systemName(f.system) }, systemCode(f.system)),
             ui.regionChip(t.region),
             info.map((x) => h('span', null, x)),
-            ui.achievementMark(det, 'badge ach')),
+            ui.achievementMark(det, 'badge ach-badge')),
           meta.desc ? h('p', { class: 'blurb' }, meta.desc) : null,
           h('div', { class: 'hero-actions' },
             h('a', { class: 'btn primary', href: ui.gameHref(f.system, f.id), dataset: { fk: 'hero-open' } }, 'View game', icon('right')),

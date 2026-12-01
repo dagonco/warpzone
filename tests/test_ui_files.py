@@ -294,6 +294,36 @@ class UiFilesTest(unittest.TestCase):
         clashes = {name: sorted(values) for name, values in displays.items() if len(values) > 1}
         self.assertEqual(clashes, {}, "one class name with two layouts; rename one of them")
 
+    def test_a_named_grid_area_is_set_inside_its_grid_only(self):
+        # `.sc-f { grid-area: f }` was meant for the home page's console card; on the Consoles
+        # page the same class sits in another grid, where the unknown area name added an implicit
+        # column and squeezed the progress bar, the disk and the History button side by side.
+        for selector, body in top_level_rules(read("style.css")):
+            if re.search(r"(?:^|;)\s*grid-area\s*:\s*[a-z]", body):
+                for one in selector.split(","):
+                    self.assertRegex(one.strip(), r"\S[\s>]+\S", f"{one.strip()}: scope it")
+
+    def test_an_element_does_not_carry_two_layouts(self):
+        # The game page's achievements badge was `badge ach`: `.ach` is the achievement tile, a
+        # grid, and the later rule turned the badge into a wide box with its text pushed away
+        # from its icon. A class list in the scripts never joins two classes whose own rules
+        # give different layouts (flex and grid); a flex class refining another is fine.
+        model = {"inline-flex": "flex", "inline-grid": "grid", "inline-block": "block"}
+        layouts: dict[str, str] = {}
+        for selector, body in top_level_rules(read("style.css")):
+            found = re.search(r"(?:^|;)\s*display\s*:\s*([^;]+)", body)
+            if not found:
+                continue
+            value = found.group(1).strip()
+            for one in selector.split(","):
+                single = re.fullmatch(r"[a-z]*\.([\w-]+)", one.strip())
+                if single:
+                    layouts.setdefault(single.group(1), model.get(value, value))
+        for name in SCRIPTS:
+            for value in re.findall(r"'([a-z][\w-]*(?: [a-z][\w-]*)+)'", read(name)):
+                found = {layouts[c] for c in value.split() if c in layouts}
+                self.assertLessEqual(len(found), 1, f"{name}: {value!r} mixes {sorted(found)}")
+
     def test_a_system_chip_is_never_cut(self):
         # `ATARIJAGUAR` once showed as `ATARIJAGUA`: the chip over a cover had a maximum width
         # and hid what overflowed. A system code is a whole word, so a chip that carries one
@@ -307,6 +337,10 @@ class UiFilesTest(unittest.TestCase):
         self.assertEqual(read("components.js").count("class: 'b-sys'"), 1)
         self.assertIn("code.length > 8 ? ' long'", read("components.js"))
         self.assertRegex(read("style.css"), r"\.b-sys\.long\s*\{[^}]*font-size")
+        # The code a console's lever shows on a phone in place of the name is a whole word too.
+        lever = "class: 'lv-code' + (systemCode(sys).length > 8 ? ' long'"
+        self.assertIn(lever, read("components.js"))
+        self.assertRegex(read("style.css"), r"\.lv-code\.long\s*\{[^}]*font-size")
 
     @unittest.skipUnless(shutil.which("node"), "node is not on PATH, so the scripts are not parsed")
     def test_every_script_parses(self):
