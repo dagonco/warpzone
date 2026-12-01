@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Fixed
+
+- The library UI's achievements badge on a game page (`Achievements 3/35`) is a compact chip again, with the trophy next to its text, instead of a wide box with the trophy at one end and the text at the other. The trophy mark in the home page's "Now showing" carousel had the same empty box around it.
+- The library UI's Consoles page stacks each console's summary (its progress, the games selected, the disk and the History button) instead of squeezing it into two columns with a short progress bar.
+- In the library UI header, the console lamps no longer cover the Inbox and Trash buttons when there is not room for all of them (three consoles on a laptop, or any window from 821 to about 1280 px wide): the search box gives way first, and what still does not fit scrolls sideways. The `warpzone` wordmark is no longer cut by the search box on a window from 821 to 1180 px wide.
+- The library UI's home page fits the eight "Now showing" tiles and the pause button on one row on a phone.
+- On a tablet (about 600 to 820 px wide) the library UI's system page shows three or four games a row instead of two very large ones, and a game page's disc and box cards line up with the art above them.
+- On a phone, the library UI's Consoles page shows a long system code whole (`WONDERSWANCOLOR` showed as `WONDERSWANC...`).
+
 ## [0.4.0rc11] - 2026-12-01
 
 ### Changed
