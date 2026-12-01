@@ -85,7 +85,7 @@ class UniformAchievementsTest(unittest.TestCase):
 
     def test_the_hero_and_a_search_row_use_the_same_mark(self):
         m = self.out["marks"]
-        hero = {"cls": "badge ach", "text": "Has achievements", "title": "Has achievements"}
+        hero = {"cls": "badge ach-badge", "text": "Has achievements", "title": "Has achievements"}
         self.assertEqual(m["hero"], hero)
         self.assertEqual(m["heroRa"], hero)
         self.assertIsNone(m["heroNone"])

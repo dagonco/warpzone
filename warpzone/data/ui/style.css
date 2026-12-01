@@ -227,7 +227,7 @@ main { padding: 6px var(--pad) 36px 14px; flex: 1; width: 100%; max-width: 1480p
 
 .badge { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 5px 8px; border: 2px solid var(--c); color: var(--c); font: 800 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; --is: 11px; }
 .badge.reg { border-color: var(--line2); color: var(--text); }
-.badge.ach { border-color: var(--amber); color: var(--amber); }
+.badge.ach-badge { border-color: var(--amber); color: var(--amber); }
 button.badge { background: transparent; }
 .badge.warn { border-color: var(--amber); color: var(--amber); }
 a.badge:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }

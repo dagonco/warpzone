@@ -81,9 +81,9 @@ result.has = {
   detailNone: ui.hasAchievements({ ra: { state: 'linked' }, trophies: [] }),
 };
 result.marks = {
-  hero: markOf(ui.achievementMark({ ra: { state: 'no-list' }, trophies: [{ npcommid: 'NPWR00000_00' }] }, 'badge ach')),
-  heroRa: markOf(ui.achievementMark({ ra: { state: 'supported' }, trophies: [] }, 'badge ach')),
-  heroNone: markOf(ui.achievementMark({ ra: { state: 'linked' }, trophies: [] }, 'badge ach')),
+  hero: markOf(ui.achievementMark({ ra: { state: 'no-list' }, trophies: [{ npcommid: 'NPWR00000_00' }] }, 'badge ach-badge')),
+  heroRa: markOf(ui.achievementMark({ ra: { state: 'supported' }, trophies: [] }, 'badge ach-badge')),
+  heroNone: markOf(ui.achievementMark({ ra: { state: 'linked' }, trophies: [] }, 'badge ach-badge')),
   row: markOf(ui.achievementMark(listGame({ has_achievements: true }))),
 };
 
@@ -104,7 +104,7 @@ const ach = {
 const game = (extra) => Object.assign({ id: 'g1', region: [], languages: [], size: 0, play: null }, extra);
 const t = win.WZ.parseTitle('Example Game (Europe)');
 const labels = (d) => views.gameBadges(d, 'ps3', t, false).find('badge').map((b) => b.textContent);
-const achBadges = (d) => views.gameBadges(d, 'ps3', t, false).find('ach').map((b) => ({ tag: b.tagName, text: b.textContent, href: b.getAttribute('href') }));
+const achBadges = (d) => views.gameBadges(d, 'ps3', t, false).find('ach-badge').map((b) => ({ tag: b.tagName, text: b.textContent, href: b.getAttribute('href') }));
 
 result.badges = {
   raSupported: labels(game({ ra: { state: 'supported', achievements: 40, points: 400, url: 'https://example.invalid/game/1' } })),

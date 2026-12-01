@@ -95,9 +95,9 @@
       ? `${plural(info.achievements, 'achievement')}${info.points != null ? ', ' + plural(info.points, 'point') : ''} on RetroAchievements`
       : 'Achievements on RetroAchievements';
     if (info.url) {
-      return h('a', { class: 'badge ach', href: info.url, target: '_blank', rel: 'noopener noreferrer', title: `${about}: open its game page` }, body);
+      return h('a', { class: 'badge ach-badge', href: info.url, target: '_blank', rel: 'noopener noreferrer', title: `${about}: open its game page` }, body);
     }
-    return h('span', { class: 'badge ach', title: about }, body);
+    return h('span', { class: 'badge ach-badge', title: about }, body);
   }
 
   // The same badge for a game with native trophy sets: the trophies earned of all its sets. It
@@ -113,7 +113,7 @@
       earned += Number.isFinite(set.earned) ? set.earned : items.filter((t) => t.unlocked).length;
     }
     return h('button', {
-      type: 'button', class: 'badge ach', title: 'Show the achievements of this game',
+      type: 'button', class: 'badge ach-badge', title: 'Show the achievements of this game',
       onclick: () => {
         const el = scrollTo ? document.getElementById(scrollTo) : null;
         if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });

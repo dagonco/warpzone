@@ -294,6 +294,27 @@ class UiFilesTest(unittest.TestCase):
         clashes = {name: sorted(values) for name, values in displays.items() if len(values) > 1}
         self.assertEqual(clashes, {}, "one class name with two layouts; rename one of them")
 
+    def test_an_element_does_not_carry_two_layouts(self):
+        # The game page's achievements badge was `badge ach`: `.ach` is the achievement tile, a
+        # grid, and the later rule turned the badge into a wide box with its text pushed away
+        # from its icon. A class list in the scripts never joins two classes whose own rules
+        # give different layouts (flex and grid); a flex class refining another is fine.
+        model = {"inline-flex": "flex", "inline-grid": "grid", "inline-block": "block"}
+        layouts: dict[str, str] = {}
+        for selector, body in top_level_rules(read("style.css")):
+            found = re.search(r"(?:^|;)\s*display\s*:\s*([^;]+)", body)
+            if not found:
+                continue
+            value = found.group(1).strip()
+            for one in selector.split(","):
+                single = re.fullmatch(r"[a-z]*\.([\w-]+)", one.strip())
+                if single:
+                    layouts.setdefault(single.group(1), model.get(value, value))
+        for name in SCRIPTS:
+            for value in re.findall(r"'([a-z][\w-]*(?: [a-z][\w-]*)+)'", read(name)):
+                found = {layouts[c] for c in value.split() if c in layouts}
+                self.assertLessEqual(len(found), 1, f"{name}: {value!r} mixes {sorted(found)}")
+
     def test_a_system_chip_is_never_cut(self):
         # `ATARIJAGUAR` once showed as `ATARIJAGUA`: the chip over a cover had a maximum width
         # and hid what overflowed. A system code is a whole word, so a chip that carries one
