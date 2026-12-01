@@ -114,7 +114,7 @@ main { padding: 6px var(--pad) 36px 14px; flex: 1; width: 100%; max-width: 1480p
 .brand svg { flex: none; }
 .brand-t { font: 900 20px/1 var(--display); letter-spacing: .12em; text-shadow: 3px 3px 0 #000; white-space: nowrap; }
 .brand-t b { color: var(--cyan); font-weight: 900; text-shadow: 0 0 14px rgba(56, 249, 255, .7), 3px 3px 0 #000; }
-.search { position: relative; flex: 1 1 300px; max-width: 460px; display: flex; align-items: center; background: #000; border: 2px solid var(--line2); box-shadow: 3px 3px 0 #000; color: var(--dim); }
+.search { position: relative; flex: 1 1 300px; min-width: 0; max-width: 460px; display: flex; align-items: center; background: #000; border: 2px solid var(--line2); box-shadow: 3px 3px 0 #000; color: var(--dim); }
 .search:focus-within { border-color: var(--cyan); color: var(--cyan); box-shadow: 3px 3px 0 var(--cyan); }
 .s-ic { --is: 15px; margin-left: 12px; display: flex; flex: none; }
 .search input { flex: 1; min-width: 0; background: transparent; border: 0; padding: 10px 12px; font: 600 14px var(--mono); color: var(--text); outline: none; }
@@ -123,7 +123,9 @@ main { padding: 6px var(--pad) 36px 14px; flex: 1; width: 100%; max-width: 1480p
 .search kbd { margin: 0 10px 0 0; flex: none; }
 .search:focus-within kbd { display: none; }
 
-.leds { display: flex; gap: 8px; margin-left: auto; min-width: 0; }
+/* More consoles than the header has room for scroll sideways instead of covering the chips; the
+   padding keeps the pixel shadows, the negative margin the vertical centring. */
+.leds { display: flex; gap: 8px; margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 0 4px 4px 0; margin-bottom: -4px; }
 .led {
   display: flex; align-items: center; gap: 9px; padding: 6px 11px 6px 9px; min-height: 42px;
   background: #000; border: 2px solid var(--line); box-shadow: 3px 3px 0 #000;
@@ -855,7 +857,7 @@ a.dl-path:hover { color: var(--c); text-decoration: underline; }
   .brand { flex: 1; width: auto; min-width: 0; }
   .brand-t { font-size: 17px; letter-spacing: .08em; }
   .brand svg { width: 22px; height: 22px; }
-  .leds { order: 3; flex: 1 1 100%; margin-left: 0; gap: 6px; overflow-x: auto; padding: 0 4px 4px 0; scrollbar-width: none; }
+  .leds { order: 3; flex: 1 1 100%; margin-left: 0; margin-bottom: 0; gap: 6px; }
   .led { flex: none; min-height: 38px; padding: 6px 9px; }
   .led .nm { font-size: 10px; }
   .chip { padding: 9px; }
