@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [0.4.0rc12] - 2026-12-01
+
 ### Changed
 
 - The library UI's Consoles page stacks the console panels in their columns, so a short panel no longer leaves an empty gap beside a taller one. The panels keep their order: the first row left to right, then each next one under the column that ends first.
@@ -506,7 +508,8 @@ First public release. warpzone keeps one game library on a home server and deliv
 - `warpzone doctor` checks the tools, config, Syncthing, DATs and hub folder of a machine and prints the fix for each problem.
 - `warpzone status`, `check` and `render-ignores` to inspect folder state, validate the config and preview a device's ignore lines. `provision` supports `--dry-run`.
 
-[Unreleased]: https://github.com/dagonco/warpzone/compare/v0.4.0rc11...HEAD
+[Unreleased]: https://github.com/dagonco/warpzone/compare/v0.4.0rc12...HEAD
+[0.4.0rc12]: https://github.com/dagonco/warpzone/compare/v0.4.0rc11...v0.4.0rc12
 [0.4.0rc11]: https://github.com/dagonco/warpzone/compare/v0.4.0rc10...v0.4.0rc11
 [0.4.0rc10]: https://github.com/dagonco/warpzone/compare/v0.4.0rc9...v0.4.0rc10
 [0.4.0rc9]: https://github.com/dagonco/warpzone/compare/v0.4.0rc8...v0.4.0rc9
