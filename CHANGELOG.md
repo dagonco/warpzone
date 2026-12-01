@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 ### Changed
 
 - The library UI's game page treats achievements the same whatever their source. A game shows an achievements badge only when it has achievements: `RA` with its count when RetroAchievements has some, and `Trophies` with the earned and total trophies when it carries PS3, PS4 or PS Vita trophy sets (it scrolls to them). The "not found", "not hashed yet" and "no list" badges are gone. RetroAchievements and each trophy set now have an **Achievements** panel of one design, with the source (`RetroAchievements`, `PS3 trophies`, ...) as its subtitle, and the same words: `N / M earned`, the filter All, Earned and Locked, and `Earned <date>` or `Locked` on each tile (RetroAchievements said "unlocked").
+- The library UI marks a game that has achievements the same way whatever their source: a trophy icon alone, without the `RA` text, on the grid tiles, in the "Now showing" carousel and now also on search rows, for a game RetroAchievements has achievements for and for a PS3, PS4 or PS Vita game whose trophy sets are on the hub. A system's header counts the games "with achievements" from both sources, and its "With achievements" filter shows both. The game page badge has one wording for both, `Achievements 1/46` (earned and total) or `Achievements 40` when what you earned is not known, and the RetroAchievements one still links to the game on RA. `GET /api/v1/systems/{system}/games` adds `has_achievements` to each game; `ra` is unchanged.
 
 ### Fixed
 

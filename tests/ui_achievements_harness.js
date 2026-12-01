@@ -47,7 +47,7 @@ win.WZ = {};
 const load = (name) => vm.runInContext(fs.readFileSync(path.join(process.argv[2], name), 'utf8'), context, { filename: name });
 load('api.js');
 load('kit.js');
-win.WZ.store = { S: {} };
+win.WZ.store = { S: { byId: new Map(), queueById: new Map(), devices: [], lists: new Map(), systems: [] } };
 load('components.js');
 load('views.js');
 const { ui, views } = win.WZ;
@@ -59,6 +59,33 @@ result.raBadges = {};
 for (const state of ['supported', 'linked', 'not-linked', 'no-hash', 'no-list']) {
   result.raBadges[state] = text(ui.raBadge({ state, achievements: 40, points: 400, url: 'https://example.invalid/game/1' }));
 }
+
+// The mark of a game in a list (a tile, the home hero, a search row): what it shows, whether a
+// game of the list (`has_achievements`) or a game's detail (`ra`, `trophies`) has one.
+const markOf = (el) => (el ? { cls: el.className, text: el.textContent, title: el.getAttribute('title') } : null);
+const listGame = (extra) => Object.assign({ id: 'l1', name: 'Example Game (Europe)', size: 0, flags: [], devices: {} }, extra);
+const tileMarks = (g) => {
+  const el = ui.tile(g, 'ps3');
+  return el.find('b-ach').map(markOf).concat(el.find('b-ra').map(markOf));
+};
+result.tiles = {
+  withAchievements: tileMarks(listGame({ has_achievements: true, ra: 'no-list' })),
+  raOnlyField: tileMarks(listGame({ ra: 'supported' })),
+  none: tileMarks(listGame({ has_achievements: false, ra: 'linked' })),
+};
+result.has = {
+  listYes: ui.hasAchievements(listGame({ has_achievements: true })),
+  listNo: ui.hasAchievements(listGame({ has_achievements: false, ra: 'supported' })),
+  detailRa: ui.hasAchievements({ ra: { state: 'supported' }, trophies: [] }),
+  detailTrophies: ui.hasAchievements({ ra: { state: 'no-list' }, trophies: [{ npcommid: 'NPWR00000_00' }] }),
+  detailNone: ui.hasAchievements({ ra: { state: 'linked' }, trophies: [] }),
+};
+result.marks = {
+  hero: markOf(ui.achievementMark({ ra: { state: 'no-list' }, trophies: [{ npcommid: 'NPWR00000_00' }] }, 'badge ach')),
+  heroRa: markOf(ui.achievementMark({ ra: { state: 'supported' }, trophies: [] }, 'badge ach')),
+  heroNone: markOf(ui.achievementMark({ ra: { state: 'linked' }, trophies: [] }, 'badge ach')),
+  row: markOf(ui.achievementMark(listGame({ has_achievements: true }))),
+};
 
 const sets = [
   { system: 'ps3', npcommid: 'NPWR00000_00', title: 'Example Game', count: 44, earned: 1, last: 1796054231, grades: {}, list: [
@@ -77,6 +104,7 @@ const ach = {
 const game = (extra) => Object.assign({ id: 'g1', region: [], languages: [], size: 0, play: null }, extra);
 const t = win.WZ.parseTitle('Example Game (Europe)');
 const labels = (d) => views.gameBadges(d, 'ps3', t, false).find('badge').map((b) => b.textContent);
+const achBadges = (d) => views.gameBadges(d, 'ps3', t, false).find('ach').map((b) => ({ tag: b.tagName, text: b.textContent, href: b.getAttribute('href') }));
 
 result.badges = {
   raSupported: labels(game({ ra: { state: 'supported', achievements: 40, points: 400, url: 'https://example.invalid/game/1' } })),
@@ -84,6 +112,11 @@ result.badges = {
   raNoHash: labels(game({ ra: { state: 'no-hash' } })),
   trophies: labels(game({ ra: { state: 'no-list' }, trophies: sets })),
   none: labels(game({ ra: null, trophies: [] })),
+};
+result.achBadges = {
+  ra: achBadges(game({ ra: { state: 'supported', achievements: 40, points: 400, url: 'https://example.invalid/game/1' } })),
+  raProgress: achBadges(game({ ra: { state: 'supported', achievements: 2, points: 15, url: 'https://example.invalid/game/1' }, achievements: ach })),
+  trophies: achBadges(game({ ra: { state: 'no-list' }, trophies: sets })),
 };
 
 const walls = { ra: { filter: 'all', limit: 48 }, trophies: new Map() };

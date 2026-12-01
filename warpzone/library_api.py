@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import posixpath
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import cached_property
@@ -582,20 +582,25 @@ def _compact(
 
 
 def games_response(
-    lib: Library, system: str, cfg: Config, views: Mapping[str, DeviceView], extras: Extras
+    lib: Library,
+    system: str,
+    cfg: Config,
+    views: Mapping[str, DeviceView],
+    extras: Extras,
+    trophied: Collection[str] = frozenset(),
 ) -> dict[str, Any]:
+    """`trophied` holds the ids of the games linked to a trophy set the hub holds; see "API" in
+    development/design/library-ui.md for `has_achievements`."""
     games = lib.systems.get(system)
     if games is None:
         raise ApiError("not-found", f"no system {system!r}")
     extra = extras(system)
-    return {
-        "system": system,
-        "games": [
-            _compact(lib, cfg, views, system, g, extra)
-            for g in sorted(games.values(), key=lambda g: (g.title.casefold(), g.primary))
-        ],
-        "unclaimed": list(extra.unclaimed),
-    }
+    listed = []
+    for g in sorted(games.values(), key=lambda g: (g.title.casefold(), g.primary)):
+        entry = _compact(lib, cfg, views, system, g, extra)
+        entry["has_achievements"] = entry["ra"] == "supported" or g.id in trophied
+        listed.append(entry)
+    return {"system": system, "games": listed, "unclaimed": list(extra.unclaimed)}
 
 
 def game_response(

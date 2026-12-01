@@ -287,6 +287,23 @@ class ApiTests(ServeCase):
         other = self.get(f"/api/v1/games/{games()[0][1].id}").json
         self.assertEqual(other["trophies"], [])
 
+    def test_the_system_list_marks_a_game_whose_disc_carries_a_held_set(self) -> None:
+        bare = game("ps3", "roms/ps3/Fake Bare Game.dec.iso", "Fake Bare Game", 50_000)
+        unheld = game("ps3", "roms/ps3/Fake Unheld Game.dec.iso", "Fake Unheld Game", 50_000)
+        write_catalog(self.root, [*games(), ("ps3", PS3_GAME), ("ps3", bare), ("ps3", unheld)])
+        (self.library / bare.primary).write_bytes(ps3_iso("BLES99998", "Bare"))
+        (self.library / unheld.primary).write_bytes(
+            ps3_iso("BLES99997", "Unheld", trophies=["NPWR99997_00"])
+        )
+        self.app.files.invalidate()
+        found = self.get("/api/v1/systems/ps3/games").json["games"]
+        self.assertEqual(
+            {g["id"]: g["has_achievements"] for g in found},
+            {PS3_GAME.id: True, bare.id: False, unheld.id: False},
+        )
+        psx = self.get("/api/v1/systems/psx/games").json["games"]
+        self.assertEqual({g["has_achievements"] for g in psx}, {False})
+
     def test_icons_are_served_read_only(self) -> None:
         reply = self.get(f"/api/v1/trophies/ps3/{NPC}/icon")
         self.assertEqual((reply.status, reply.body), (200, PNG))

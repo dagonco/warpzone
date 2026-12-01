@@ -172,6 +172,7 @@ class ReadAnswerTests(unittest.TestCase):
                 "devices": {"deck": "on", "machine": "off"},
                 "region": ["Europe"],
                 "languages": [],
+                "has_achievements": False,
             },
         )
         self.assertEqual(found["unclaimed"], [])
@@ -249,6 +250,26 @@ class ReadAnswerTests(unittest.TestCase):
         found = game_response(lib, game.id, CFG, self.views, lambda s: SystemExtras())
         self.assertEqual(found["ra"]["state"], "supported")
         self.assertEqual(found["ra"]["url"], "https://retroachievements.org/game/99")
+
+    def test_the_list_says_which_games_have_achievements_from_any_source(self) -> None:
+        hash_ = "a" * 32
+        supported = catalog.Game(
+            **{**EXAMPLE.__dict__, "ra": {"hash": hash_, "of": "x", "size": 1, "mtime": 1}}
+        )
+        ra_list = catalog.RaList(12, "2026-11-06T00:00:00Z", {hash_: ra.RaGame("T", 10, 99, 50)})
+        lib = library([("psx", supported), ("psx", OTHER), ("psx", BAD)])
+        lib = type(lib)(lib.systems, {12: ra_list})
+        found = games_response(
+            lib, "psx", CFG, self.views, lambda s: SystemExtras(), trophied=frozenset({BAD.id})
+        )
+        marks = {g["id"]: g["has_achievements"] for g in found["games"]}
+        self.assertEqual(marks, {supported.id: True, BAD.id: True, OTHER.id: False})
+        self.assertEqual({g["id"]: g["ra"] for g in found["games"]}[BAD.id], "no-hash")
+        plain = games_response(lib, "psx", CFG, self.views, lambda s: SystemExtras())
+        self.assertEqual(
+            {g["id"]: g["has_achievements"] for g in plain["games"]},
+            {supported.id: True, BAD.id: False, OTHER.id: False},
+        )
 
     def test_media_file_errors(self) -> None:
         extras = SystemExtras(

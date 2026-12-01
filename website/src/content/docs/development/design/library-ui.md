@@ -325,9 +325,9 @@ CD-i). A system outside the table has no hash, no list and the `no-list` state.
 The badge state of a game (`catalog.ra_state`, pure, from `ra` and the cached list) is one of:
 `no-hash`, `no-list` (the console is not in `ra.CONSOLE_IDS` or no list is cached), `not-linked`,
 `linked` (the hash is RA's but the game has no achievements yet) and `supported` (with the count
-and points, and the link `https://retroachievements.org/game/<id>`). Only `supported` shows on the
-game page, as a badge; a game with no achievements shows none, so the other four states are not
-drawn there. The page never loads an image from RA's servers (its policy forbids it); the badge images it shows are cached on the hub
+and points, and the link `https://retroachievements.org/game/<id>`). Only `supported` counts as
+the game having achievements (the [mark and the game page badge](#the-page)); a game with no
+achievements shows none, so the other four states are not drawn. The page never loads an image from RA's servers (its policy forbids it); the badge images it shows are cached on the hub
 and served by the API (see below). No RA logo is shipped.
 
 ### Achievements and progress
@@ -683,9 +683,16 @@ with the genres, developer and year it shares with X; each is hidden when empty)
   trophies earned per grade with a link to the Trophies view (from `/api/v1/trophies`), and the most
   played games (from the `play` totals of the system lists). Each part is absent when its data
   is: no play history, no `[ra] user`, nothing downloaded yet, no trophy set on the hub.
+- **Achievements mark:** a game that has achievements, from RetroAchievements or from
+  [trophy sets](#trophies) the hub holds, carries one mark, the trophy icon alone (no source
+  name, no count; "Has achievements" as its tooltip and screen-reader text), the same on a grid
+  tile, in the "Now showing" carousel and on a search row. A game with none has no mark. A list
+  reads it from `has_achievements` of the system list; the carousel, which loads each game in
+  full, from its `ra` state and `trophies`.
 - **System:** the game grid with an insert or eject switch per console on each tile (and, from
   the `play` totals and `region` of the list, a star for a favourite, a mark with the number of
-  plays and a region chip), and a
+  plays, a region chip and the achievements mark), the number of games "with achievements"
+  (either source) in the header, a "With achievements" filter, and a
   NONE, SOME or ALL lever per console for the whole system. A lever asks for confirmation with
   the dry run of the change (games that change and size). Turning a system on overrides its
   exclusions, and the dialog says so.
@@ -699,10 +706,12 @@ with the genres, developer and year it shares with X; each is hidden when empty)
   scrape has them, a switch per console and for all of them, the play history (plays, last
   played and playtime in all, and per console with its favourite star), the saves the hub holds
   (battery save, number of states, last save, emulator; nothing when none was found), the
-  metadata, and the achievements. Under the title, one badge says the game has achievements:
-  `RA` with the count and points when RetroAchievements has some, and `Trophies` with the earned
-  and total trophies of all its sets when it carries [trophy sets](#trophies) (it scrolls to the
-  first trophies panel); a game with neither shows no badge. Every source has one Achievements
+  metadata, and the achievements. Under the title, a badge per source says the game has
+  achievements, with one wording: the trophy icon, `Achievements` and the earned and total count
+  (`Achievements 1/46`), or the total alone when what was earned is not known (`Achievements
+  40`). The RetroAchievements one links to the game on RA (its tooltip gives the points); the
+  trophies one counts all the game's sets and scrolls to the first trophies panel. A game with
+  neither shows no badge. Every source has one Achievements
   panel of the same design, in sequence and never merged: RetroAchievements first, then one
   per trophy set. The heading is `Achievements` and its right side names the source
   (`RetroAchievements`, `PS3 trophies`, `PS4 trophies`, `PS Vita trophies`, with the set's title
@@ -1788,10 +1797,19 @@ several thousand arcade sets is a few hundred KiB):
 ```json
 {"system": "psx", "games": [
   {"id": "5d0c1f3a9b2e7c48", "title": "Example Game", "name": "Example Game", "size": 512000000,
-   "added": "2026-10-28", "cover": true, "ra": "supported", "flags": [],
-   "devices": {"deck": "on", "machine": "off", "rg351mp": "unsupported"}}],
+   "added": "2026-10-28", "cover": true, "ra": "supported", "has_achievements": true,
+   "flags": [], "devices": {"deck": "on", "machine": "off", "rg351mp": "unsupported"}}],
  "unclaimed": []}
 ```
+
+`ra` is the game's [badge state](#retroachievements). `has_achievements` is `true` when the game
+has achievements from any source: its `ra` is `supported`, or its disc or game folder carries a
+[trophy set](#the-link-to-a-game) the hub holds (the same sets `trophies` of the game's detail
+lists). It is the only achievements field of a list entry, so the page marks a game without
+loading it in full. It comes from the trophy store's caches: the sets are listed at most every 5
+seconds and a game's NPCommIDs are read once per size and mtime of its primary part, so a list
+reads no disc again; a system with no set on the hub (every system but PS3, PS4 and PS Vita, and
+those until a console syncs a set) reads none at all.
 
 A game's state on a device is `on`, `off`, `partial` (some of its parts), `unsupported` (the
 system is in the device's `exclude_systems`) or `unknown` (the device's whitelist is
