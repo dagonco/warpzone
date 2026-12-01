@@ -845,6 +845,8 @@ a.dl-path:hover { color: var(--c); text-decoration: underline; }
 @media (max-width: 1180px) {
   :root { --rail: 200px; }
   .led .st, .led .ledbar { display: none; }
+  /* The narrower rail: a smaller name that wraps rather than cutting (the full name is the title). */
+  .r-sys .nm { font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
   .dtop { grid-template-columns: minmax(0, 1fr); }
   .dleft { max-width: 560px; }
 }
