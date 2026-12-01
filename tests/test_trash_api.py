@@ -19,7 +19,16 @@ import test_serve
 from library_support import games, managed, write_catalog
 from support import DECK_ID, MACHINE_ID
 from test_serve import EXAMPLE, OTHER, PS4, ServeCase, by_title
-from warpzone import catalog, inbox_lock, prune, trash, trash_record, trash_run, trash_store
+from warpzone import (
+    catalog,
+    catalog_store,
+    inbox_lock,
+    prune,
+    trash,
+    trash_record,
+    trash_run,
+    trash_store,
+)
 from warpzone import whitelist as wl
 from warpzone.syncthing import Client
 
@@ -338,6 +347,23 @@ class DeleteTests(TrashCase):
             self.assertIn(("wz-library", part.path), scans)
         self.assertIn(("wz-media", "ps4/covers/shortcuts/Example PS4.png"), scans)
         self.assertIn(("wz-esde", "gamelists/ps4/gamelist.xml"), scans)
+
+    def test_the_loose_discs_of_a_game_go_to_the_trash_together(self) -> None:
+        one, two = "roms/gc/G (Europe) (Disc 1).rvz", "roms/gc/G (Europe) (Disc 2).rvz"
+        self.put(one, b"disc one")
+        self.put(two, b"disc two")
+        derived = catalog.derive("gc", catalog_store.walk(self.library, "gc"))
+        write_catalog(self.root, [*games(), *(("gc", g) for g in derived)])
+        self.start(progress_seconds=0)
+        game = next(g for g in derived if g.primary == one)
+        self.assertEqual(
+            [f["path"] for f in self.dry(game)["files"]], [one, two], "the dry run lists both"
+        )
+        entry = self.deleted(game)
+        trashed = self.root / "trash" / entry / "library"
+        for path, data in ((one, b"disc one"), (two, b"disc two")):
+            self.assertFalse((self.library / path).exists(), path)
+            self.assertEqual((trashed / path).read_bytes(), data)
 
     def test_saves_and_the_rest_of_the_library_stay(self) -> None:
         save = self.root / "saves" / "ps4" / "x.sav"

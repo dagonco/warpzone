@@ -1,5 +1,6 @@
 import unittest
 
+from warpzone import catalog
 from warpzone import whitelist as wl
 from warpzone.whitelist import (
     Game,
@@ -489,6 +490,23 @@ class ChangeTests(unittest.TestCase):
             off = self.applied(on, GameChange(item, False)).model
             self.assertEqual(wl.game_state(on, item.parts), "on", item.id)
             self.assertEqual(wl.game_state(off, item.parts), "off", item.id)
+
+    def test_the_loose_discs_of_a_game_turn_on_and_off_together(self) -> None:
+        one, two = "roms/gc/G (Europe) (Disc 1).rvz", "roms/gc/G (Europe) (Disc 2).rvz"
+        nodes = [catalog.Node("roms/gc", catalog.DIR)]
+        nodes += [catalog.Node(p, catalog.FILE, 10) for p in (two, one)]
+        games = [
+            game(g.id, "gc", *(p.path for p in g.parts))
+            for g in catalog.derive("gc", catalog.Listing(nodes))
+        ]
+        self.assertEqual(len(games), 1)
+        on = wl.apply(Model(), GameChange(games[0], True), games)
+        self.assertEqual(on.model.includes, {one, two})
+        text = wl.render(on.model)
+        self.assertIn("!/roms/gc/G (Europe) (Disc 1).rvz\n", text)
+        self.assertIn("!/roms/gc/G (Europe) (Disc 2).rvz\n", text)
+        off = wl.apply(Model(frozenset({"gc"})), GameChange(games[0], False), games)
+        self.assertEqual(off.model.excludes, {one, two})
 
     def test_game_on_under_a_parent_exclusion_is_covered(self) -> None:
         model = Model(frozenset({"psx"}), excludes=frozenset({"roms/psx"}))

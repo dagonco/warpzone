@@ -334,6 +334,142 @@ class DefaultDerivationTests(unittest.TestCase):
         self.assertFalse(catalog.unlistable("roms/gba/a b[1].zip"))
 
 
+BATEN = "roms/gc/Baten Kaitos - Eternal Wings and the Lost Ocean (Europe) (En,Fr,De,Es,It)"
+BATEN_TITLE = "Baten Kaitos - Eternal Wings and the Lost Ocean (Europe) (En,Fr,De,Es,It)"
+MGS3 = "roms/ps2/Metal Gear Solid 3 - Subsistence (USA) (En,Es) (Disc 1) (Subsistence).chd"
+
+
+class LooseDiscTests(unittest.TestCase):
+    """Loose `(Disc N)` files of one folder, the same name otherwise and the same extension,
+    make one game when discs 1 to N are all there."""
+
+    def derive(self, system: str, files: dict[str, int | str]) -> dict[str, catalog.Game]:
+        return by_primary(catalog.derive(system, listing(files)))
+
+    def test_the_discs_of_a_game_are_one_game_whose_primary_is_disc_1(self) -> None:
+        one, two = f"{BATEN} (Disc 1).rvz", f"{BATEN} (Disc 2).rvz"
+        games = self.derive("gc", {two: 200, one: 100, "roms/gc/Other (Europe).rvz": 5})
+        self.assertEqual(sorted(games), [one, "roms/gc/Other (Europe).rvz"])
+        game = games[one]
+        self.assertEqual(game.id, catalog.game_id(one))
+        self.assertEqual(paths(game), [one, two])
+        self.assertEqual(game.size, 300)
+        self.assertEqual(game.title, BATEN_TITLE)
+        self.assertEqual(game.key, catalog.title_key(BATEN_TITLE))
+        self.assertEqual(game.gamelist, "./" + one.rpartition("/")[2])
+
+    def test_the_parts_follow_the_disc_numbers(self) -> None:
+        names = {f"roms/gc/sub/G (Disc {n}).iso": n for n in range(1, 11)}
+        (game,) = self.derive("gc", names).values()
+        self.assertEqual(paths(game), [f"roms/gc/sub/G (Disc {n}).iso" for n in range(1, 11)])
+        self.assertEqual(game.primary, "roms/gc/sub/G (Disc 1).iso")
+
+    def test_a_missing_disc_1_or_a_gap_groups_nothing(self) -> None:
+        no_first = self.derive("gc", {"roms/gc/G (Disc 2).rvz": 1, "roms/gc/G (Disc 3).rvz": 1})
+        self.assertEqual(len(no_first), 2)
+        gap = self.derive(
+            "gc",
+            {"roms/gc/G (Disc 1).rvz": 1, "roms/gc/G (Disc 3).rvz": 1, "roms/gc/H (Disc 1).rvz": 1},
+        )
+        self.assertEqual(len(gap), 3)
+        self.assertEqual(gap["roms/gc/G (Disc 1).rvz"].title, "G (Disc 1)")
+        self.assertEqual(paths(gap["roms/gc/G (Disc 1).rvz"]), ["roms/gc/G (Disc 1).rvz"])
+
+    def test_a_lone_disc_1_stays_a_game_of_its_own(self) -> None:
+        other = "roms/ps2/Metal Gear Solid 3 - Subsistence (USA) (En,Es) (Disc 2) (Persistence).chd"
+        games = self.derive("ps2", {MGS3: 10, other: 20})
+        self.assertEqual(sorted(games), sorted([MGS3, other]))
+        self.assertEqual(paths(games[MGS3]), [MGS3])
+        self.assertEqual(games[MGS3].title, MGS3.rpartition("/")[2][: -len(".chd")])
+
+    def test_other_extensions_or_folders_or_names_do_not_group(self) -> None:
+        for second in (
+            "roms/gc/G (Disc 2).iso",
+            "roms/gc/G (Disc 2).RVZ",
+            "roms/gc/sub/G (Disc 2).rvz",
+            "roms/gc/G (Europe) (Disc 2).rvz",
+            "roms/gc/G (disc 2).rvz",
+        ):
+            games = self.derive("gc", {"roms/gc/G (Disc 1).rvz": 1, second: 1})
+            self.assertEqual(len(games), 2, second)
+
+    def test_discs_claimed_by_a_playlist_or_a_cue_or_in_an_m3u_folder_are_left_as_they_are(
+        self,
+    ) -> None:
+        cue = 'FILE "G (Disc {n}).bin" BINARY\n  TRACK 01 MODE2/2352\n'
+        games = self.derive(
+            "psx",
+            {
+                "roms/psx/G (Disc 1).cue": cue.format(n=1),
+                "roms/psx/G (Disc 1).bin": 10,
+                "roms/psx/G (Disc 2).cue": cue.format(n=2),
+                "roms/psx/G (Disc 2).bin": 10,
+                "roms/psx/H.m3u/H (Disc 1).chd": 10,
+                "roms/psx/H.m3u/H (Disc 2).chd": 10,
+                "roms/psx/H.m3u/H.m3u": "H (Disc 1).chd\nH (Disc 2).chd\n",
+                "roms/psx/J.m3u": "J (Disc 1).chd\nJ (Disc 2).chd\n",
+                "roms/psx/J (Disc 1).chd": 10,
+                "roms/psx/J (Disc 2).chd": 10,
+            },
+        )
+        self.assertEqual(
+            {p: paths(g) for p, g in games.items()},
+            {
+                "roms/psx/G (Disc 1).cue": ["roms/psx/G (Disc 1).cue", "roms/psx/G (Disc 1).bin"],
+                "roms/psx/G (Disc 2).cue": ["roms/psx/G (Disc 2).cue", "roms/psx/G (Disc 2).bin"],
+                "roms/psx/H.m3u": ["roms/psx/H.m3u"],
+                "roms/psx/J.m3u": [
+                    "roms/psx/J.m3u",
+                    "roms/psx/J (Disc 1).chd",
+                    "roms/psx/J (Disc 2).chd",
+                ],
+            },
+        )
+
+    def test_the_discs_get_the_serials_of_every_disc_and_need_them_all(self) -> None:
+        index = catalog.serial_index(
+            [
+                datmod.Dat(
+                    "gc",
+                    "gc",
+                    [
+                        datmod.Game("Named", (datmod.Rom("a", 1, "0" * 8, ""),), ("DL-1",)),
+                        datmod.Game("G (Disc 2)", (datmod.Rom("b", 1, "0" * 8, ""),), ("DL-2",)),
+                    ],
+                )
+            ]
+        )
+        (game,) = self.derive(
+            "gc", {"roms/gc/G (Disc 1).rvz": 1, "roms/gc/G (Disc 2).rvz": 1}
+        ).values()
+        self.assertEqual(catalog.dat_serials(replace(game, dat="Named"), index), ("DL-1", "DL-2"))
+        self.assertIsNone(catalog.identify(game, index))  # disc 1 is not known by its name
+        self.assertEqual(
+            catalog.fill_serials([replace(game, dat="Named")], index, {}).games[0].serials,
+            ("DL-1", "DL-2"),
+        )
+
+    def test_inbox_serials_of_each_disc_are_gathered(self) -> None:
+        one, two = "roms/gc/G (Disc 1).rvz", "roms/gc/G (Disc 2).rvz"
+        (game,) = self.derive("gc", {one: 1, two: 1}).values()
+        merged = catalog.merge({}, [game], today="2026-12-01", serials={one: ("A",), two: ("B",)})
+        self.assertEqual(merged[0].serials, ("A", "B"))
+        # Disc 2 filed later: the serials of disc 1 the game already had are kept first.
+        old = {game.id: replace(game, serials=("A",), parts=game.parts[:1])}
+        merged = catalog.merge(old, [game], today="2026-12-01", serials={two: ("B",)})
+        self.assertEqual(merged[0].serials, ("A", "B"))
+        merged = catalog.merge(old, [game], today="2026-12-01")
+        self.assertEqual(merged[0].serials, ("A",))
+
+    def test_the_ra_hash_is_of_disc_1(self) -> None:
+        one, two = "roms/gc/G (Disc 1).rvz", "roms/gc/G (Disc 2).rvz"
+        listed = listing({one: 10, two: 20})
+        (game,) = catalog.derive("gc", listed)
+        self.assertEqual(
+            catalog.ra_targets("gc", [game], listed), {game.id: catalog.RaTarget(one, 10, 1000)}
+        )
+
+
 DESKTOP = (
     "[Desktop Entry]\nType=Application\nName=Example Game\n"
     'Exec=launcher "/lib/roms/ps4/games/{}/eboot.bin"\n'
