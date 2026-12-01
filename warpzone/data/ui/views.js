@@ -140,7 +140,7 @@
             h('a', { class: 'badge', href: ui.systemHref(f.system), title: systemName(f.system) }, systemCode(f.system)),
             ui.regionChip(t.region),
             info.map((x) => h('span', null, x)),
-            det && det.ra && det.ra.state === 'supported' ? h('span', { class: 'badge ra' }, icon('trophy'), 'RA') : null),
+            ui.achievementMark(det, 'badge ach')),
           meta.desc ? h('p', { class: 'blurb' }, meta.desc) : null,
           h('div', { class: 'hero-actions' },
             h('a', { class: 'btn primary', href: ui.gameHref(f.system, f.id), dataset: { fk: 'hero-open' } }, 'View game', icon('right')),
@@ -455,7 +455,7 @@
     });
     const showOptions = () => [
       ['all', 'All games'], ['any', 'On a console'], ['none', 'On no console'],
-      ...S.devices.map((d) => ['dev:' + d.name, 'On ' + d.name]), ['ra', 'With achievements'],
+      ...S.devices.map((d) => ['dev:' + d.name, 'On ' + d.name]), ['ach', 'With achievements'],
     ];
     const showSel = h('select', {
       'aria-label': 'Show', dataset: { fk: 'show' },
@@ -487,9 +487,9 @@
     function paintHeader() {
       const e = store.system(name) || entry;
       const list = S.lists.get(name);
-      const ra = list ? list.games.filter((g) => g.ra === 'supported').length : null;
+      const ach = list ? list.games.filter(ui.hasAchievements).length : null;
       stats.replaceChildren(h('b', null, e.games.toLocaleString('en-US')), ' games', h('span', { class: 'sep' }), h('b', null, formatBytes(e.size)),
-        ...(ra ? [h('span', { class: 'sep' }), h('b', null, ra.toLocaleString('en-US')), ' with RetroAchievements'] : []));
+        ...(ach ? [h('span', { class: 'sep' }), h('b', null, ach.toLocaleString('en-US')), ' with achievements'] : []));
     }
 
     function paintLevers() {
@@ -511,7 +511,7 @@
         const any = states(g).some((v) => v === 'on' || v === 'partial');
         if (vs.show === 'any') return any;
         if (vs.show === 'none') return !any;
-        if (vs.show === 'ra') return g.ra === 'supported';
+        if (vs.show === 'ach') return ui.hasAchievements(g);
         if (vs.show.startsWith('dev:')) return g.devices[vs.show.slice(4)] === 'on';
         return true;
       });
@@ -1019,7 +1019,7 @@
       return h('div', { class: 'vrow', vars: ui.systemTint(g.system) },
         h('a', { href: ui.gameHref(g.system, g.id), dataset: { fk: 'g:' + g.id }, title: t.full },
           h('span', { class: 'sysb', title: systemName(g.system) }, systemCode(g.system)),
-          h('span', { class: 'vt' }, note), ui.queueMark(g.id)),
+          h('span', { class: 'vt' }, note), known(g) ? ui.achievementMark(known(g).game) : null, ui.queueMark(g.id)),
         ui.slots(ref));
     });
     return h('article', { class: 'group', vars: ui.systemTint(lead.system) },
@@ -1555,7 +1555,7 @@
       d.verified === true ? h('span', { class: 'badge seal', title: 'Verified dump: matched to a DAT by its content when it was filed' + (d.dat ? ' (' + d.dat + ')' : '') },
         icon('check'), 'Verified') : null,
       d.play && d.play.totals && d.play.totals.fav === true ? h('span', { class: 'badge fav', title: 'Favourite' }, icon('star'), 'Favourite') : null,
-      ui.raBadge(d.ra),
+      ui.raBadge(d.ra, d.achievements),
       ui.trophyBadge(d.trophies, TROPHIES_ID),
       d.size ? h('span', { class: 'badge reg' }, formatBytes(d.size)) : null,
       locked ? h('span', { class: 'badge warn' }, 'Cannot be changed from the UI') : null);

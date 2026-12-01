@@ -536,6 +536,18 @@ class HubFiles:
             [(s, g) for s in trophies.EMULATORS for g in lib.systems.get(s, {}).values()]
         )
 
+    def trophy_games(self, lib: library_api.Library, system: str) -> frozenset[str]:
+        """The ids of the system's games that carry a set the hub holds; no disc is read for a
+        system the hub holds no set of."""
+        held = {s.npcommid for s in self.trophies.sets() if s.system == system}
+        if not held:
+            return frozenset()
+        return frozenset(
+            g.id
+            for g in lib.systems.get(system, {}).values()
+            if held.intersection(self.trophies.disc_ids(system, g))
+        )
+
     def game_trophies(self, lib: library_api.Library, game_id: str) -> list[dict[str, Any]]:
         """`trophies` of a game: each set its disc carries that the hub holds, in full."""
         system, game = lib.by_id[game_id]
@@ -1090,7 +1102,12 @@ class App:
             case ["systems", system, "games"]:
                 lib = self.files.library()
                 games = library_api.games_response(
-                    lib, system, cfg, self.files.views(cfg), self.files.extras
+                    lib,
+                    system,
+                    cfg,
+                    self.files.views(cfg),
+                    self.files.extras,
+                    self.files.trophy_games(lib, system),
                 )
                 library_api.attach_play(games["games"], lib, self._play_index())
                 return json_response(200, games)

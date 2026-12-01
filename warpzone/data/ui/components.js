@@ -60,23 +60,44 @@
         icon('play'), h('span', { 'aria-hidden': 'true' }, plays.toLocaleString('en-US')), h('span', { class: 'sr-only' }, `Played ${plural(plays, 'time')}`)) : null);
   }
 
-  // The achievements badge of a game page, the same style for every source. Text only, by
-  // design (no RA images are fetched or shipped). A game with no achievements shows none: RA
-  // knowing the game, not finding it or not having hashed it yet are not achievements.
-  const RA_TEXT = { supported: 'Achievements' };
+  // Whether a game has achievements, from any source (RetroAchievements or native trophy sets):
+  // `has_achievements` of a system list entry, else the `ra` state and `trophies` of a game's
+  // detail. RA knowing the game, not finding it or not having hashed it yet are not achievements.
+  function hasAchievements(g) {
+    if (!g) return false;
+    if (g.has_achievements === true) return true;
+    return !!(g.ra && g.ra.state === 'supported') || (Array.isArray(g.trophies) && g.trophies.length > 0);
+  }
 
-  function raBadge(ra) {
+  // The mark of a game that has achievements, the same in every list (tiles, the home hero,
+  // search rows): the trophy alone, whatever the source. `cls` places it.
+  const ACH_TEXT = 'Has achievements';
+  function achievementMark(g, cls) {
+    if (!hasAchievements(g)) return null;
+    return h('span', { class: cls || 'b-ach', title: ACH_TEXT }, icon('trophy'), h('span', { class: 'sr-only' }, ACH_TEXT));
+  }
+
+  // The achievements badge of a game page, one wording for every source: `Achievements` with the
+  // earned and total count, or the total alone when what was earned is not known. Text only, by
+  // design (no RA images are fetched or shipped). `ach` is the detail's RA `achievements`.
+  function badgeCount(earned, count) {
+    const fmt = (n) => n.toLocaleString('en-US');
+    return earned == null ? fmt(count) : `${fmt(earned)}/${fmt(count)}`;
+  }
+
+  function raBadge(ra, ach) {
     const info = typeof ra === 'string' ? { state: ra } : (ra || {});
     if (info.state !== 'supported') return null;
-    let text = RA_TEXT.supported;
-    if (info.achievements != null) {
-      text = `${plural(info.achievements, 'achievement')}${info.points != null ? ', ' + plural(info.points, 'point') : ''}`;
-    }
-    const body = [icon('trophy'), 'RA ', text];
+    const progress = ach && typeof ach === 'object' && ach.progress && ach.totals ? ach.totals : null;
+    const earned = progress && typeof progress.unlocked === 'number' ? progress.unlocked : null;
+    const body = [icon('trophy'), 'Achievements', info.achievements != null ? ' ' + badgeCount(earned, info.achievements) : ''];
+    const about = info.achievements != null
+      ? `${plural(info.achievements, 'achievement')}${info.points != null ? ', ' + plural(info.points, 'point') : ''} on RetroAchievements`
+      : 'Achievements on RetroAchievements';
     if (info.url) {
-      return h('a', { class: 'badge ra', href: info.url, target: '_blank', rel: 'noopener noreferrer' }, body);
+      return h('a', { class: 'badge ach', href: info.url, target: '_blank', rel: 'noopener noreferrer', title: `${about}: open its game page` }, body);
     }
-    return h('span', { class: 'badge ra', title: RA_TEXT.supported }, body);
+    return h('span', { class: 'badge ach', title: about }, body);
   }
 
   // The same badge for a game with native trophy sets: the trophies earned of all its sets. It
@@ -92,12 +113,12 @@
       earned += Number.isFinite(set.earned) ? set.earned : items.filter((t) => t.unlocked).length;
     }
     return h('button', {
-      type: 'button', class: 'badge ra', title: 'Show the trophies of this game',
+      type: 'button', class: 'badge ach', title: 'Show the achievements of this game',
       onclick: () => {
         const el = scrollTo ? document.getElementById(scrollTo) : null;
         if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
       },
-    }, icon('trophy'), 'Trophies ', `${earned.toLocaleString('en-US')}/${count.toLocaleString('en-US')}`);
+    }, icon('trophy'), 'Achievements ', badgeCount(earned, count));
   }
 
   // The system's code over a cover. It is never cut: the chip grows with its text and, for a long
@@ -280,7 +301,7 @@
       h('a', { class: 'tl', href: gameHref(system, g.id), dataset: { fk: 'g:' + g.id }, title: t.full },
         h('span', { class: 'artw' },
           artBox({ id: g.id, system, has: g.cover }),
-          g.ra === 'supported' ? h('span', { class: 'b-ra', title: RA_TEXT.supported }, icon('trophy'), 'RA') : null,
+          achievementMark(g),
           playMarks(g.play),
           regionChip(g.region && g.region.length ? g.region : t.region),
           queueMark(g.id),
@@ -469,7 +490,7 @@
   }
 
   W.ui = {
-    gameHref, systemHref, systemTint, artBox, regionChip, raBadge, trophyBadge, RA_TEXT,
+    gameHref, systemHref, systemTint, artBox, regionChip, raBadge, trophyBadge, hasAchievements, achievementMark,
     statusOf, paintProgress, pnode, segs, led,
     queueMark, paintQueueMarks,
     devicesOf, paintSlot, paintSlots, slotBtn, slots, tile, resumeCard, recCard, diskMeter, playMarks, skeletonTiles,
