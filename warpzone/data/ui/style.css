@@ -497,6 +497,11 @@ button.notch:disabled { cursor: not-allowed; opacity: .5; }
 .lever.compact .lv-cov { grid-column: 1 / -1; grid-row: 3; }
 .lever.compact .notches { grid-column: 2; grid-row: 1 / 3; }
 .lever.compact .notch { height: 32px; }
+/* A console's lever too narrow for the whole system name shows the system's code (views.js sets
+   `short`; the name is in the title). */
+.lv-n.short .lv-full { display: none; }
+.lv-n.short .lv-code { display: inline; }
+.lv-n.short .lv-code.long { font-size: 9px; letter-spacing: 0; }
 
 .filters { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; background: linear-gradient(180deg, var(--bg) 78%, rgba(6, 5, 14, 0)); }
 .fld { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; min-height: 38px; padding: 0 10px; background: #000; border: 2px solid var(--line); box-shadow: 3px 3px 0 #000; }
@@ -518,7 +523,7 @@ button.notch:disabled { cursor: not-allowed; opacity: .5; }
 .pagehead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; padding: 16px 0 12px; }
 .pagehead h1, .shead h1 { font: 900 clamp(26px, 3vw, 38px)/1 var(--display); text-transform: uppercase; text-shadow: 0 0 22px rgba(56, 249, 255, .35), 3px 3px 0 #000; }
 .pagehead .sub { font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
-.devs { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; align-items: start; }
+.devs { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 16px; align-items: start; }
 /* Panels stack in their column (masonry): once the page has measured them, a row is 1px and each
    panel spans its own height plus the gap, so a short panel does not leave a hole beside a tall one. */
 .devs.lanes { grid-auto-rows: 1px; row-gap: 0; }
