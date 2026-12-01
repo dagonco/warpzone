@@ -621,9 +621,23 @@
         h('div', { class: 'dev-levers' }, S.systems.map((s) => ui.lever(s.system, d.name, { compact: true }))));
     }
 
+    // Each panel spans as many 1px rows as it is tall plus the gap (the `lanes` layout of
+    // style.css), measured again whenever a panel changes size.
+    const GAP = 16;
+    const lanes = typeof ResizeObserver === 'function' ? new ResizeObserver((entries) => {
+      if (!host.isConnected) return;
+      for (const e of entries) e.target.style.setProperty('--rows', String(Math.ceil(e.target.offsetHeight) + GAP));
+      host.classList.add('lanes');
+    }) : null;
+
     function paint() {
       const fk = captureFocus();
       host.replaceChildren(...(S.devices.length ? S.devices.map(panel) : [emptyPanel('No consoles', 'No device in the hub config lists the library folder.')]));
+      if (lanes) {
+        lanes.disconnect();
+        host.classList.remove('lanes');
+        host.querySelectorAll(':scope > .dev').forEach((el) => lanes.observe(el));
+      }
       ui.paintProgress();
       restoreFocus(fk);
     }

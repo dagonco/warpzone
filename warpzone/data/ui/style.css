@@ -127,6 +127,16 @@ main { padding: 6px var(--pad) 36px 14px; flex: 1; width: 100%; max-width: 1480p
 /* More consoles than the header has room for scroll sideways instead of covering the chips; the
    padding keeps the pixel shadows, the negative margin the vertical centring. */
 .leds { display: flex; gap: 8px; margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 0 4px 4px 0; margin-bottom: -4px; }
+/* A fade marks an edge with more lamps beyond it. The scroll timeline exists only while the lamps
+   overflow, so with room for all of them there is no fade; a browser without scroll timelines
+   shows none either. */
+@property --fade-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.leds { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); }
+@supports (animation-timeline: scroll()) {
+  .leds { animation: leds-fade linear both; animation-timeline: scroll(self inline); }
+}
+@keyframes leds-fade { 0% { --fade-l: 0px; --fade-r: 32px; } 8% { --fade-l: 32px; } 92% { --fade-r: 32px; } 100% { --fade-l: 32px; --fade-r: 0px; } }
 .led {
   display: flex; align-items: center; gap: 9px; padding: 6px 11px 6px 9px; min-height: 42px;
   background: #000; border: 2px solid var(--line); box-shadow: 3px 3px 0 #000;
@@ -509,6 +519,10 @@ button.notch:disabled { cursor: not-allowed; opacity: .5; }
 .pagehead h1, .shead h1 { font: 900 clamp(26px, 3vw, 38px)/1 var(--display); text-transform: uppercase; text-shadow: 0 0 22px rgba(56, 249, 255, .35), 3px 3px 0 #000; }
 .pagehead .sub { font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
 .devs { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; align-items: start; }
+/* Panels stack in their column (masonry): once the page has measured them, a row is 1px and each
+   panel spans its own height plus the gap, so a short panel does not leave a hole beside a tall one. */
+.devs.lanes { grid-auto-rows: 1px; row-gap: 0; }
+.devs.lanes > .dev { grid-row-end: span var(--rows, 1); margin-bottom: 16px; }
 .dev { --c: var(--lc); border-color: color-mix(in srgb, var(--lc) 40%, var(--line)); }
 .dev > h2 { min-width: 0; }
 .dev > h2 i { width: 11px; height: 11px; background: var(--lc); box-shadow: 0 0 8px var(--lc); }
@@ -562,7 +576,7 @@ button.notch:disabled { cursor: not-allowed; opacity: .5; }
 .mcard { position: relative; display: flex; flex-direction: column; max-width: 320px; min-width: 0; padding: 0 0 10px; overflow: hidden; background: radial-gradient(ellipse at 50% 105%, color-mix(in srgb, var(--c) 24%, transparent), transparent 70%), #090714; border: 2px solid var(--line); box-shadow: 4px 4px 0 #000; }
 .mcard.phys { border-color: var(--c); box-shadow: 4px 4px 0 #000, 0 0 22px -8px var(--glow); }
 .mcard figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 12px; border-bottom: 2px solid var(--line); background: rgba(0, 0, 0, .35); }
-.mcard figcaption b { font: 900 11px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; }
+.mcard figcaption b { font: 900 11px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; }
 .mcard figcaption span { min-width: 0; font: 600 10px/1 var(--mono); letter-spacing: .06em; color: var(--mute); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mc-img { position: relative; z-index: 1; display: block; height: 168px; margin: 8px 12px 4px; }
 .mc-img .art img { object-fit: contain; transition: transform .25s ease; }
@@ -845,6 +859,8 @@ a.dl-path:hover { color: var(--c); text-decoration: underline; }
 @media (max-width: 1180px) {
   :root { --rail: 200px; }
   .led .st, .led .ledbar { display: none; }
+  /* The narrower rail: a smaller name that wraps rather than cutting (the full name is the title). */
+  .r-sys .nm { font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
   .dtop { grid-template-columns: minmax(0, 1fr); }
   .dleft { max-width: 560px; }
 }
@@ -957,12 +973,17 @@ a.dl-path:hover { color: var(--c); text-decoration: underline; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  /* The lamps' fade follows the scroll and does not move by itself, so it stays. */
+  @supports (animation-timeline: scroll()) {
+    .leds { animation-name: leds-fade !important; animation-fill-mode: both !important; animation-timeline: scroll(self inline) !important; }
+  }
 }
 
 /* Narrow phones: a system's code stands for its name in a console's lever (the name is in the title). */
 @media (max-width: 560px) {
   .lv-full { display: none; }
   .lv-code { display: inline; }
+  .mcard figcaption span { display: none; } /* a media card's caption keeps its label on one line */
   .lv-code.long { font-size: 9px; letter-spacing: 0; } /* `WONDERSWANCOLOR` stays whole, as over a cover */
 }
 

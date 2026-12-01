@@ -6,8 +6,15 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Changed
+
+- The library UI's Consoles page stacks the console panels in their columns, so a short panel no longer leaves an empty gap beside a taller one. The panels keep their order: the first row left to right, then each next one under the column that ends first.
+- When the console lamps in the library UI header do not all fit and scroll sideways, the edge with more lamps beyond it fades out. With room for every lamp there is no fade.
+
 ### Fixed
 
+- The library UI's side rail shows whole system names on a window from 821 to 1180 px wide (`WonderSwan Color` showed as `WonderSwan Co...`): a slightly smaller type, and a long name wraps to a second line.
+- On a phone, the disc and box cards of a library UI game page keep their label on one line (`Physical media` wrapped and the system name beside it was cut); the system name and `Retail box` beside the label show from 561 px up.
 - The library UI's achievements badge on a game page (`Achievements 3/35`) is a compact chip again, with the trophy next to its text, instead of a wide box with the trophy at one end and the text at the other. The trophy mark in the home page's "Now showing" carousel had the same empty box around it.
 - The library UI's Consoles page stacks each console's summary (its progress, the games selected, the disk and the History button) instead of squeezing it into two columns with a short progress bar.
 - In the library UI header, the console lamps no longer cover the Inbox and Trash buttons when there is not room for all of them (three consoles on a laptop, or any window from 821 to about 1280 px wide): the search box gives way first, and what still does not fit scrolls sideways. The `warpzone` wordmark is no longer cut by the search box on a window from 821 to 1180 px wide.
