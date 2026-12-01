@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [0.4.0rc11] - 2026-12-01
+
 ### Changed
 
 - The library UI's game page treats achievements the same whatever their source. A game shows an achievements badge only when it has achievements: `RA` with its count when RetroAchievements has some, and `Trophies` with the earned and total trophies when it carries PS3, PS4 or PS Vita trophy sets (it scrolls to them). The "not found", "not hashed yet" and "no list" badges are gone. RetroAchievements and each trophy set now have an **Achievements** panel of one design, with the source (`RetroAchievements`, `PS3 trophies`, ...) as its subtitle, and the same words: `N / M earned`, the filter All, Earned and Locked, and `Earned <date>` or `Locked` on each tile (RetroAchievements said "unlocked").
@@ -485,7 +487,8 @@ First public release. warpzone keeps one game library on a home server and deliv
 - `warpzone doctor` checks the tools, config, Syncthing, DATs and hub folder of a machine and prints the fix for each problem.
 - `warpzone status`, `check` and `render-ignores` to inspect folder state, validate the config and preview a device's ignore lines. `provision` supports `--dry-run`.
 
-[Unreleased]: https://github.com/dagonco/warpzone/compare/v0.4.0rc10...HEAD
+[Unreleased]: https://github.com/dagonco/warpzone/compare/v0.4.0rc11...HEAD
+[0.4.0rc11]: https://github.com/dagonco/warpzone/compare/v0.4.0rc10...v0.4.0rc11
 [0.4.0rc10]: https://github.com/dagonco/warpzone/compare/v0.4.0rc9...v0.4.0rc10
 [0.4.0rc9]: https://github.com/dagonco/warpzone/compare/v0.4.0rc8...v0.4.0rc9
 [0.4.0rc8]: https://github.com/dagonco/warpzone/compare/v0.4.0rc7...v0.4.0rc8
