@@ -69,7 +69,7 @@ One table per console. The table name is the device's name, used in commands (`w
 | `self_update` | boolean | `true` | no | Whether `provision device` installs the updater and its timer. `false` writes `enabled=false` in the [updater settings](#the-updater-settings-file) and installs nothing new. |
 | `channel` | string | `"stable"` | no | `"stable"` (only `vX.Y.Z` tags) or `"rc"` (also `vX.Y.ZrcN`). |
 | `pin` | string | none | no | A release tag such as `v0.3.0` or `v0.3.0rc1` (`v0.3.0-rc1` is rejected). The device stays on this tag, whatever the channel. |
-| `auto_prune` | boolean | `true` | no | Whether `provision device` installs the `warpzone-prune` timer, which runs `prune --apply --unattended` every hour so that what leaves the device's whitelist is deleted by itself. Only for a device that lists `library`. `false` removes the units if they exist. See [Automatic pruning](/warpzone/setup/whitelists/#automatic-pruning). |
+| `auto_prune` | boolean | `true` | no | Whether `provision device` installs the `warpzone-prune` timer, which runs `prune --apply --unattended` every hour so that what leaves the device's whitelist is deleted by itself. Only for a device that lists `library`. `false` removes the units if they exist. With the `android` profile a Termux boot script runs it instead. See [Automatic pruning](/warpzone/setup/whitelists/#automatic-pruning). |
 | `auto_hub` | boolean | `false` | no | Whether `provision device` first creates on the hub the folders this device needs and the hub lacks, using the hub's API key from this config. It never creates a whitelisted folder (`library`, `songs`) and never changes a folder the hub already has. See [Hub folders from a console](/warpzone/development/design/autonomous-updates/#hub-folders-from-a-console-auto_hub). |
 | `exclude_systems` | array of strings | `[]` | no | Systems (folder names below `library/roms/`) the device does not run: plain names of lower-case letters, digits, `-` and `_`, no repeats. The default is empty, so the device runs every system the hub holds. The [library UI](/warpzone/development/design/library-ui/#supported-systems) never turns one of them on for the device, and `warpzone check` reports a whitelist that names one. |
 | `storage` | string | none | if the profile uses it | Where the device's data goes on its card, an absolute path without `..` such as `/storage/XXXX-XXXX/Emulation`. It replaces `{storage}` in the profile's paths. Required when the profile uses the placeholder and refused when it does not. See [Storage of a device](/warpzone/development/design/profiles/#storage-of-a-device). |
@@ -204,7 +204,7 @@ A profile describes where things live on one kind of device: its folders, saves,
 | `steamos-emudeck` | SteamOS with EmuDeck (Steam Deck, Steam Machine). Uses `paths`, `library`, `saves`, `bios`, `settings`, `play_state`, `shadps4`, `cemu`, `switch_content` and `links`. |
 | `darkos` | dArkOS, with ROMs on an exFAT card; checked on an Anbernic RG351MP. Uses `ignore_perms`, `paths`, `es_systems`, `retroarch`, `saves`, `artwork` and `library`. |
 | `knulli` | Knulli, with `/userdata` on exFAT; checked on an Anbernic RG40XX V. Uses `ignore_perms`, `paths`, `es_systems` (with `systems`), `retroarch` (with `format = "batocera-conf"`), `saves`, `save_convert`, `artwork` (format `batocera`) and `library`. |
-| `android` | Android with ES-DE, warpzone and Syncthing running in Termux; checked on an AYN Odin 3 Portal. Needs [`storage`](#devicesname). Uses `ignore_perms`, `paths`, `library` and `saves`. |
+| `android` | Android with ES-DE, warpzone and Syncthing running in Termux; checked on an AYN Odin 3 Portal. Needs [`storage`](#devicesname). Uses `ignore_perms`, `scheduler`, `paths`, `library`, `saves` and `updater`. |
 
 The file name (without `.toml`) must equal the profile's `name`. Paths use `~`, expanded on the device. A profile fails to load when any table breaks the rules below; the shipped ones are checked by the test suite.
 
@@ -215,6 +215,7 @@ Top-level keys:
 | `name` | string | none (required) | Matches `^[a-z0-9][a-z0-9-]*$` and the file name. |
 | `description` | string | `""` | Free text. |
 | `ignore_perms` | boolean | `false` | The device's folders are on a filesystem without POSIX permissions (exFAT): its Syncthing folders ignore permissions. |
+| `scheduler` | string | `"systemd"` | What runs the unattended prune: `"systemd"` (a user timer) or `"termux"` (a script in `~/.termux/boot`, which also keeps Syncthing running). |
 
 ### `[paths]`
 

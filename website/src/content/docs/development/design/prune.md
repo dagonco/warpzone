@@ -402,3 +402,5 @@ it is not the default) and `warpzone-prune.timer` (`OnBootSec=15min`, `OnUnitAct
 written and started like the [artwork timer](/warpzone/development/design/frontend-artwork/)
 (rewritten only when their text differs, the same import check of the Python, the user manager
 running without a login session). With `auto_prune = false` the units are removed if they exist.
+A profile with `scheduler = "termux"` runs the same command from a boot script
+([Android](/warpzone/development/design/profiles/#android)).

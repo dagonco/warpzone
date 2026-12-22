@@ -1,12 +1,12 @@
 """The systemd user timers of the frontend refresh, the play state sync, the prune and the
-ES-DE settings."""
+ES-DE settings, and the Termux boot script that stands in for the prune's on Android."""
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-from warpzone import safefile, timers
+from warpzone import safefile, termux, timers
 from warpzone.config import Device
 from warpzone.probes import REAL_PROBES, DeviceProbes
 from warpzone.profiles import Profile
@@ -193,6 +193,59 @@ def ensure_settings_timer(
         probes.user_systemctl,
         "applying ES-DE's settings only while ES-DE is closed",
     )
+
+
+def ensure_termux_boot(
+    name: str,
+    device: Device,
+    home: Path,
+    rep: Reporter,
+    *,
+    dry_run: bool,
+    python: str | None = None,
+    config_path: Path | None = None,
+    probes: DeviceProbes = REAL_PROBES,
+) -> None:
+    """Install and start the Termux script that keeps Syncthing running and prunes hourly
+    (see development/design/profiles.md, "Android").
+
+    `auto_prune = false`, or a device without `library`, leaves the prune out of the script.
+    It is rewritten and started only when its text differs.
+    """
+    command: list[str] | None = None
+    if device.prunes_unattended:
+        python = python or sys.executable
+        if not probes.import_check(python):
+            rep.warn(
+                f"the Termux boot script was not installed: {python} cannot import warpzone "
+                "from outside the current folder. Install warpzone in a venv and run "
+                "`provision device` with it"
+            )
+            return
+        command = termux.prune_command(python, name, script_config(config_path, home))
+    path = home / termux.BOOT_SCRIPT
+    text = termux.render_boot_script(home / termux.STATE_DIR, command)
+    try:
+        current: str | None = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        current = None
+    except (OSError, UnicodeDecodeError) as exc:
+        rep.warn(f"cannot read {path} ({exc}), so the Termux boot script was left alone")
+        return
+    does = "keeps Syncthing running" + (
+        f" and prunes every {timers.PRUNE_INTERVAL}" if command is not None else ""
+    )
+    if current == text:
+        rep.out(f"boot script: {path} unchanged ({does})")
+        return
+    if dry_run:
+        rep.out(f"boot script: dry-run: would write and start {path} ({does})")
+        return
+    safefile.write_script(path, text)
+    if not probes.start([str(path)]):
+        rep.warn(f"{path} was written but could not be started: restart the console")
+        return
+    rep.out(f"boot script: wrote and started {path} ({does})")
 
 
 def _remove_timer(

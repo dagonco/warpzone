@@ -64,7 +64,7 @@ warpzone/
   provision_emulators.py  device edits for ES-DE's system list, RetroArch, shadPS4, Cemu, the Switch emulators' update and DLC folders and title links
   provision_artwork.py  frontend artwork on a device: the scope of the artwork folders, the gamelists
   provision_scripts.py  the ES-DE startup scripts, turning ES-DE's event scripts on, the Options menu entries
-  provision_timers.py  the artwork, play state, unattended prune and ES-DE settings systemd user timers
+  provision_timers.py  the artwork, play state, unattended prune and ES-DE settings systemd user timers, and the Termux boot script
   provision_updater.py  the autonomous update: settings file, live updater script, its timer
   prune.py           leftover detection (pure `classify`, with the files the hub deleted on purpose from the record), the unattended guard (pure `guard`) and the state file of its refusal, delete
   prune_leftovers.py  emulator data of games the hub deleted on purpose: which items (pure `gone`, `ids_for`, `plan`), the emulator's index, listing, measuring and removing them
@@ -101,6 +101,7 @@ warpzone/
   selfupdate.py      the updater's side in Python: paths, settings file, live copy rule, `self-update` wrapper
   versions.py        order of package versions and release tags (`version_key`, `tag_key`; pure)
   updatetimer.py     the systemd user units that start `updater.sh tick` (pure; quotes with `timers.exec_word`)
+  termux.py          the boot script that keeps Syncthing running and prunes on Android (pure)
   timers.py          the systemd user units of the artwork, play state, prune and settings timers, their names and the `ExecStart=` quoting (pure)
   settings.py        `settings apply`, `capture`, `audit`: loading, prompts, output
   settings_formats.py  format handlers ini, qt-ini, retroarch-cfg, yaml-flat, batocera-conf (pure)

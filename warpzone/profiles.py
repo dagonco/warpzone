@@ -18,6 +18,7 @@ from warpzone.safefile import TMP_SUFFIX
 from warpzone.saveconvert import FORMATS as SAVE_CONVERT_FORMATS
 from warpzone.shadps4 import kind_of
 
+SCHEDULERS = ("systemd", "termux")
 PATH_KEYS = ("library", "songs", "tools", "media", "esde", "settings", "play_state")
 # The handlers of the settings layer (`settings_formats.handler`); keep in step.
 SETTINGS_FORMATS = ("ini", "qt-ini", "retroarch-cfg", "yaml-flat", "json", "toml", "esde-xml")
@@ -371,6 +372,8 @@ class Profile:
     save_convert: dict[str, SaveConvert] = field(default_factory=dict)
     switch_content: dict[str, SwitchContent] = field(default_factory=dict)
     leftovers: dict[str, Leftovers] = field(default_factory=dict)
+    # What runs the unattended prune: a systemd user timer, or a boot script in Termux.
+    scheduler: str = "systemd"
 
     def converts_saves(self, folders: Collection[str]) -> bool:
         """Whether a device with these folder groups reconciles an emulator's saves."""
@@ -395,6 +398,7 @@ def parse_profile(data: dict[str, Any], source: str) -> Profile:
         "name",
         "description",
         "ignore_perms",
+        "scheduler",
         "paths",
         "saves",
         "library",
@@ -429,6 +433,11 @@ def parse_profile(data: dict[str, Any], source: str) -> Profile:
     if not isinstance(ignore_perms, bool):
         err("`ignore_perms` must be true or false")
         ignore_perms = False
+
+    scheduler = data.get("scheduler", "systemd")
+    if scheduler not in SCHEDULERS:
+        err(f"`scheduler` must be one of {', '.join(SCHEDULERS)}")
+        scheduler = "systemd"
 
     paths: dict[str, str] = {}
     raw_paths = data.get("paths", {})
@@ -530,6 +539,7 @@ def parse_profile(data: dict[str, Any], source: str) -> Profile:
         save_convert,
         switch_content,
         leftovers,
+        scheduler,
     )
 
 

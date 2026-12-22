@@ -8,7 +8,7 @@ The `android` profile is for an Android handheld, with [ES-DE](https://es-de.org
 
 - **The card is named in the config.** Android mounts a card at `/storage/<card ID>`, so the device's table sets `storage`, a folder on it, and the profile puts everything below that ([Storage of a device](/warpzone/development/design/profiles/#storage-of-a-device)).
 - **warpzone edits no emulator or ES-DE setting.** Android hides the processes of other apps, so warpzone cannot tell whether one is open and leaves its files alone. You set a few paths by hand, once.
-- **Nothing runs on a timer.** Android has no systemd: updating warpzone and `prune` are done by hand.
+- **A boot script replaces the timers.** Android has no systemd, so `provision device` writes `~/.termux/boot/warpzone`, which starts Syncthing with the console, starts it again if it stops, and [prunes](/warpzone/setup/whitelists/#automatic-pruning) every hour. Updating warpzone is done by hand.
 - **No tools, songs or emulator settings layer.** A device that lists `tools`, `songs` or `settings` is refused with a clear message.
 
 ## Before you start
@@ -24,16 +24,10 @@ Copy the saves already on the console somewhere else before the first `provision
 ```bash
 pkg install python git syncthing
 syncthing generate --no-port-probing
-mkdir -p ~/.termux/boot
-cat > ~/.termux/boot/syncthing <<'EOF'
-#!/data/data/com.termux/files/usr/bin/sh
-termux-wake-lock
-exec syncthing serve --no-browser
-EOF
-chmod 755 ~/.termux/boot/syncthing
+syncthing serve --no-browser > /dev/null 2>&1 &
 ```
 
-`generate` prints the device ID, which goes in the config. Scripts in `~/.termux/boot` run when the console starts; the GitHub and F-Droid builds of Termux need the Termux:Boot app for it, installed from the same place as Termux. Restart the console and check with `pgrep syncthing` that it runs. If Android stops it in the background, turn on **Disable child process restrictions** in the developer options.
+`generate` prints the device ID, which goes in the config. The last line starts Syncthing for the first `provision device`; from then on the boot script does it. The GitHub and F-Droid builds of Termux need the Termux:Boot app to run scripts at boot, installed from the same place as Termux.
 
 ### warpzone
 
@@ -54,7 +48,6 @@ profile = "android"
 folders = ["library", "saves", "frontend"]
 storage = "/storage/XXXX-XXXX/Emulation"
 self_update = false
-auto_prune = false
 ```
 
 `ls /storage` in Termux shows the card's ID. `storage` can be a folder you already use: warpzone adds `library/` and `ES-DE/` to it and leaves the rest alone.
@@ -65,6 +58,8 @@ On the hub, make `patterns-odin.stignore` in `library/` ([Whitelists](/warpzone/
 ~/warpzone-venv/bin/warpzone provision device odin --dry-run
 ~/warpzone-venv/bin/warpzone provision device odin
 ```
+
+Restart the console, unlock it and check with `pgrep syncthing` in Termux that it runs. If Android stops it in the background, turn on **Disable child process restrictions** in the developer options. The output of the last hourly prune is in `~/.local/state/warpzone/prune.log`. With `auto_prune = false` the script only looks after Syncthing.
 
 ## Paths to set by hand
 

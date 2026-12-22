@@ -14,7 +14,8 @@ CARD = "/storage/AAAA-0001/Emulation"
 # What the profile may set. Anything else edits a program's files, which needs to know whether
 # the program is open, and Android hides the processes of other apps.
 ALLOWED = {
-    "name", "description", "paths", "saves", "library_ignore", "ignore_perms", "updater_install",
+    "name", "description", "paths", "saves", "library_ignore", "ignore_perms", "scheduler",
+    "updater_install",
 }  # fmt: skip
 
 

@@ -14,6 +14,9 @@ description = "Android, with warpzone and Syncthing running in Termux; checked o
 # The card (exFAT) and the shared storage have no POSIX permissions and no symlinks.
 ignore_perms = true
 
+# No systemd: a script in ~/.termux/boot keeps Syncthing running and prunes every hour.
+scheduler = "termux"
+
 # `media` is on the card because it holds the artwork of the whole hub, not only of the games
 # in the whitelist: set ES-DE's media directory to it. `esde` is ES-DE's default folder.
 [paths]
@@ -44,7 +47,7 @@ path = "/storage/emulated/0/Android/data/dev.eden.eden_emulator/files/nand/syste
 [saves.pcsx2-saves]
 path = "{storage}/DATA/ARMSX2/memcards"
 
-# Android has no systemd: warpzone is installed by hand in Termux and runs no timers.
-# `self_update = false` and `auto_prune = false` go in the device's table.
+# The updater needs systemd: warpzone is updated by hand, with `self_update = false` in the
+# device's table.
 [updater]
 install = "manual"

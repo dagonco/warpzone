@@ -171,3 +171,18 @@ def run_user_systemctl(args: Sequence[str]) -> bool:
     except (OSError, subprocess.SubprocessError):
         return False
     return proc.returncode == 0
+
+
+def start_detached(command: Sequence[str]) -> bool:
+    """Start `command` in a session of its own, without waiting; whether it could be started."""
+    try:
+        subprocess.Popen(
+            list(command),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError:
+        return False
+    return True

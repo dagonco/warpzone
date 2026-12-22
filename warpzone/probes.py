@@ -23,6 +23,7 @@ from warpzone.runners import (
     run_script_check,
     run_systemctl,
     run_user_systemctl,
+    start_detached,
 )
 
 
@@ -42,6 +43,8 @@ class DeviceProbes:
     user_systemctl: SystemctlRunner = run_user_systemctl
     # `sh -n` and the updater's selftest: (exit code, output), cut off after the timeout.
     script_check: Callable[[Sequence[str], float], tuple[int, str]] = run_script_check
+    # Starts a program that outlives this command: whether it could be started.
+    start: Callable[[Sequence[str]], bool] = start_detached
     sleep: Callable[[float], None] = time.sleep
     clock: Callable[[], float] = time.monotonic
 

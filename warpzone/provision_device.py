@@ -60,6 +60,7 @@ from warpzone.provision_timers import (
     ensure_play_state_timer,
     ensure_prune_timer,
     ensure_settings_timer,
+    ensure_termux_boot,
 )
 from warpzone.provision_updater import UPDATER_SOURCE, ensure_self_update
 from warpzone.report import Reporter
@@ -571,7 +572,8 @@ def provision_device(
             probes=probes,
         )
 
-    ensure_prune_timer(
+    ensure_prune = ensure_termux_boot if profile.scheduler == "termux" else ensure_prune_timer
+    ensure_prune(
         name,
         device,
         home,

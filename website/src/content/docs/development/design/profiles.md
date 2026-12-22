@@ -14,8 +14,8 @@ is no user profile folder, so a new profile is a pull request. `warpzone check` 
 profiles the configured devices use, and a profile name the config uses that is not shipped is
 refused with the list of the ones that are. Paths use `~` and are expanded on the device.
 
-Besides `name` and `description`, a profile has the top-level flag `ignore_perms` and these
-tables: `[paths]`, `[library]`, `[saves.*]`, `[bios.*]`, `[settings.*]`, `[es_systems]`,
+Besides `name` and `description`, a profile has the top-level keys `ignore_perms` and `scheduler`
+([Android](#android)) and these tables: `[paths]`, `[library]`, `[saves.*]`, `[bios.*]`, `[settings.*]`, `[es_systems]`,
 `[retroarch]`, `[artwork]`, `[play_state]`, `[shadps4]`, `[cemu]`, `[switch_content.*]`, `[links.*]`,
 `[leftovers.*]`, `[options_menu]` and `[updater]` (`profiles.parse_profile` refuses any other key). The shipped files are the reference; this is
 the shape of the first four, and the others are described where their feature is
@@ -131,6 +131,17 @@ Android hides the processes of other apps (`/proc` lists only Termux's own), so
 `procs.running` would answer that an open emulator is closed. The profile therefore declares no
 table that edits a program's files; `tests/test_android.py` keeps the list of what it may use.
 Save folders need no such check: Syncthing handles them as on any console.
+
+`scheduler = "termux"` (top level; the default is `"systemd"`) makes `provision device` write
+`~/.termux/boot/warpzone` instead of the prune's systemd timer. Termux runs it when the console
+starts, and `provision device` starts it when it writes it. `termux.render_boot_script` (pure) is
+its text: it takes a wake lock, and every minute it starts Syncthing if none runs; 15 minutes after
+it starts and then every hour it runs the same
+[unattended prune](/warpzone/development/design/prune/#unattended-runs) as the timer, whose output
+replaces `~/.local/state/warpzone/prune.log`. It counts minutes and does not read the clock, which
+can jump after a boot. Only the copy whose PID is in `termux-boot.pid` in that folder goes on, so a
+new version takes over without killing anything. With `auto_prune = false` the script leaves the
+prune out. The other timers have no Termux version.
 
 ## Library exclusions and BIOS placements
 
@@ -647,7 +658,7 @@ doctor's lines as above, and does nothing else.
 
 `[updater]` has one key, `install`: `"auto"` (the default; the timer installs a new release) or
 `"manual"` (the timer only looks for one and notes it; `warpzone self-update --now` installs it).
-`provision device` writes it to the updater's settings as `install=`. Only `darkos`
+`provision device` writes it to the updater's settings as `install=`. `darkos`
 sets `"manual"`: EmulationStation is open whenever that console is on, so waiting for the menu
 to close would wait for days, and not waiting would update in the middle of a session.
 
