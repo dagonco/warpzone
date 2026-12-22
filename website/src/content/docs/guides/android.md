@@ -65,7 +65,9 @@ Android gives an emulator access to a game folder only when you choose it in tha
 
 RetroArch writes its settings when it closes: use Quit RetroArch in its main menu, not Android's list of recent apps. Change the two sort options before the first game. They are on by default on Android, and the other consoles keep all the saves in one folder, so with them on RetroArch finds none of the hub's saves and puts its own where the others do not look. `<storage>/library/bios` exists only when the console's whitelist has `!/bios` ([Whitelists](/warpzone/setup/whitelists/)). If RetroArch does not show the card, give it **All files access**.
 
-On an AYN Odin 3 Portal with RetroArch 1.22.2, a SNES game had sound and no picture with the `gl` video driver; `vulkan` (Settings, Drivers, Video) shows it. The same version often hung on a black screen when ES-DE started it, with either driver, and not when the game was started from RetroArch's own menu.
+On an AYN Odin 3 Portal with RetroArch 1.22.2, a SNES game had sound and no picture with the `gl` video driver; `vulkan` (Settings, Drivers, Video) shows it.
+
+RetroArch up to 1.22.2 can hang on a black screen, without sound, when ES-DE starts a game: it runs a shell command while it is still loading, and sometimes never comes back from it. It happened in most launches on that console. RetroArch's code no longer has the command, so take a stable release newer than 1.22.2 or, until there is one, a [nightly build](https://buildbot.libretro.com/nightly/android/) (2026-12-22 works), which installs over the stable one and keeps its settings. Starting the game from RetroArch's own menu also avoids it.
 
 ES-DE starts PS2 games with RetroArch unless told otherwise: with ARMSX2, choose it in ES-DE's main menu, Other settings, Alternative emulators. ES-DE keeps that choice in the system's gamelist, which syncs with the hub, so another console with ES-DE that has no ARMSX2 falls back to its own default.
 
