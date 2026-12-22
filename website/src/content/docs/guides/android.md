@@ -82,6 +82,8 @@ Android gives an emulator access to a game folder only when you choose it in tha
 
 ES-DE starts PS2 games with RetroArch unless told otherwise: with ARMSX2, choose it in ES-DE's main menu, Other settings, Alternative emulators. ES-DE keeps that choice in the system's gamelist, which syncs with the hub, so another console with ES-DE that has no ARMSX2 falls back to its own default.
 
+On an AYN Odin 3, ES-DE's theme downloader fails with `failed to lock file ... HEAD.lock` under the factory settings. Turn on **Force SELinux** in Android's settings, Odin Settings, Advanced; ES-DE documents this in its [Android guide](https://gitlab.com/es-de/emulationstation-de/-/blob/master/ANDROID.md), "Known problems on specific devices".
+
 The media folder holds the artwork of the whole hub, not only of the games in the whitelist, which is why it is on the card.
 
 ## Saves
