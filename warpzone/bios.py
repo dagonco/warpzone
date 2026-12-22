@@ -25,7 +25,7 @@ from typing import Any, TypeGuard
 from warpzone.config import Config
 from warpzone.errors import UsageError
 from warpzone.paths import expand_home
-from warpzone.profiles import Profile
+from warpzone.profiles import Profile, for_device
 
 CHUNK = 1024 * 1024
 KEYS_SCAN_BYTES = 8 * 1024 * 1024  # a keys file is read this far, to see what it looks like
@@ -559,7 +559,8 @@ def default_root(
     """The library to check when `--root` is not given: a device's own, else the hub's."""
     candidates = [
         Path(expand_home(p.paths["library"], home))
-        for _, p in sorted(profiles.items())
+        for d in sorted(cfg.devices.values(), key=lambda d: (d.profile, d.name))
+        for p in (for_device(profiles, d),)
         if "library" in p.paths
     ]
     candidates.append(Path(cfg.hub.root) / "library")

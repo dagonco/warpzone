@@ -191,6 +191,7 @@ warpzone/
   data/profiles/steamos-emudeck.toml
   data/profiles/darkos.toml
   data/profiles/knulli.toml
+  data/profiles/android.toml
 templates/
   patterns-common.stignore
   patterns-device.example.stignore

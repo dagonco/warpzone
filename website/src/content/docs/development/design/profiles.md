@@ -6,8 +6,9 @@ A profile describes where things live on one kind of device. Profiles are data
 files shipped in the repo (`warpzone/data/profiles/<name>.toml`), because they are
 the part other people can reuse and improve.
 
-warpzone ships `steamos-emudeck` and `darkos` (see
-[Frontend and RetroArch overrides](#frontend-and-retroarch-overrides)). Those are the only
+warpzone ships `steamos-emudeck`, `darkos`, `knulli` (see
+[Frontend and RetroArch overrides](#frontend-and-retroarch-overrides)) and `android` (see
+[Android](#android)). Those are the only
 profiles: `profiles.available_profiles` lists the files of `warpzone/data/profiles/` and there
 is no user profile folder, so a new profile is a pull request. `warpzone check` prints the
 profiles the configured devices use, and a profile name the config uses that is not shipped is
@@ -104,6 +105,32 @@ shadPS4 extracts a list only when its folder is missing (`ExtractTrophies` in
 folder syncs, every language included: a console that received a list from the hub uses it as
 it is. Both folders are created by shadPS4 when a game with trophies first starts, so until then
 they are skipped like any save folder that does not exist.
+
+## Storage of a device
+
+A profile is public and shared by every device of its kind, but on some systems the path of the
+card names the card itself (Android mounts it at `/storage/XXXX-XXXX`). Such a profile writes
+`{storage}` in its paths and each device table sets `storage` in the private config.
+`profiles.for_device` (pure) replaces the placeholder in every string of the profile, and every
+command that needs a device's paths gets its profile from it. A profile that uses the
+placeholder with a device that sets no `storage` is refused, and so is a `storage` the profile
+does not use. `hub_specs` reads no device path, so it takes the profile as it is.
+
+A new card has another path, and `provision device` refuses to change the path of a folder that
+Syncthing already has: remove the device's folders that were on the old card in its Syncthing
+(the files stay), set the new `storage` and run `provision device` again.
+
+## Android
+
+`android` runs warpzone and Syncthing in Termux, with Android's "All files access". Measured
+on an AYN Odin 3 Portal (Android 15): Termux reads, writes, renames and deletes on the card, in the
+shared storage and in other apps' `Android/data` folders, and Syncthing's watcher sees what another
+app writes in all three within seconds. Names with `:` and symlinks are refused.
+
+Android hides the processes of other apps (`/proc` lists only Termux's own), so
+`procs.running` would answer that an open emulator is closed. The profile therefore declares no
+table that edits a program's files; `tests/test_android.py` keeps the list of what it may use.
+Save folders need no such check: Syncthing handles them as on any console.
 
 ## Library exclusions and BIOS placements
 

@@ -77,6 +77,8 @@ class Device:
     # Systems (folder names below library/roms/) the device does not run. The library UI never
     # turns one on for it and `check` reports a whitelist that names one. Empty: it runs all.
     exclude_systems: tuple[str, ...] = ()
+    # What `{storage}` stands for in the profile's paths: a folder on this device's card.
+    storage: str | None = None
 
     @property
     def prunes_unattended(self) -> bool:
@@ -271,6 +273,20 @@ def _exclude_systems(table: dict[str, Any], where: str, errors: list[str]) -> tu
     if repeated:
         errors.append(f"{key}: listed more than once: {', '.join(repr(s) for s in repeated)}")
     return tuple(raw) if not bad and not repeated else ()
+
+
+def _storage(table: dict[str, Any], where: str, errors: list[str]) -> str | None:
+    if "storage" not in table:
+        return None
+    raw = table["storage"]
+    path = raw.rstrip("/") if isinstance(raw, str) else ""
+    if not path.startswith("/") or ".." in path.split("/") or "{" in path:
+        errors.append(
+            f"{where}.storage: must be an absolute path below / without `..`, "
+            "such as /storage/XXXX-XXXX"
+        )
+        return None
+    return path
 
 
 def normalize_cert_sha256(text: str) -> str | None:
@@ -586,6 +602,7 @@ def parse_config(data: dict[str, Any], known_profiles: set[str] | None = None) -
                 "auto_hub",
                 "auto_prune",
                 "exclude_systems",
+                "storage",
             },
             where,
             errors,
@@ -654,6 +671,7 @@ def parse_config(data: dict[str, Any], known_profiles: set[str] | None = None) -
             auto_hub,
             auto_prune,
             exclude_systems,
+            _storage(entry, where, errors),
         )
 
     if errors:

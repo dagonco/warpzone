@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import re
 import tomllib
 from collections.abc import Callable, Collection, Mapping
@@ -11,7 +12,7 @@ from pathlib import Path
 from typing import Any, TypeGuard
 
 from warpzone import switchcontent
-from warpzone.config import FOLDER_GROUPS
+from warpzone.config import FOLDER_GROUPS, Device
 from warpzone.errors import UsageError
 from warpzone.safefile import TMP_SUFFIX
 from warpzone.saveconvert import FORMATS as SAVE_CONVERT_FORMATS
@@ -37,6 +38,10 @@ ARTWORK_KINDS = ("covers", "screenshots", "miximages", "marquees", "3dboxes", "p
 ARTWORK_SYSTEMS = ("library",)
 # A systemd timer interval: a number and `min` or `h`.
 _INTERVAL_RE = re.compile(r"^[1-9][0-9]*(min|h)$")
+
+
+# Replaced by the device's `storage` (`for_device`).
+STORAGE_PLACEHOLDER = "{storage}"
 
 
 class ProfileError(UsageError):
@@ -1453,3 +1458,38 @@ def load_profile(name: str) -> Profile:
     if profile.name != name:
         raise ProfileError(f"profile {name}: `name` ({profile.name!r}) must match the file name")
     return profile
+
+
+def _fill(value: Any, storage: str) -> Any:
+    """`value` with the placeholder replaced in every string, however deep it is."""
+    if isinstance(value, str):
+        return value.replace(STORAGE_PLACEHOLDER, storage)
+    if isinstance(value, tuple):
+        return tuple(_fill(v, storage) for v in value)
+    if isinstance(value, Mapping):
+        return {k: _fill(v, storage) for k, v in value.items()}
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        changes = {
+            f.name: _fill(getattr(value, f.name), storage) for f in dataclasses.fields(value)
+        }
+        return dataclasses.replace(value, **changes)
+    return value
+
+
+def for_device(profiles: Mapping[str, Profile], device: Device) -> Profile:
+    """The device's profile with `{storage}` replaced by the device's `storage` (pure).
+
+    See development/design/profiles.md, "Storage of a device"."""
+    profile = profiles[device.profile]
+    filled: Profile = _fill(profile, device.storage or "")
+    uses = filled != profile
+    if uses and device.storage is None:
+        raise ProfileError(
+            f"devices.{device.name}.storage: required by profile {profile.name!r}: where "
+            "the device's data goes on its card, such as /storage/XXXX-XXXX/Emulation"
+        )
+    if device.storage is not None and not uses:
+        raise ProfileError(
+            f"devices.{device.name}.storage: profile {profile.name!r} does not use it: remove it"
+        )
+    return filled

@@ -15,15 +15,16 @@ Never. warpzone does not download games, BIOS files, keys or firmware, and the r
 
 ## Which consoles are supported?
 
-Three profiles ship with warpzone, in `warpzone/data/profiles/`:
+Four profiles ship with warpzone, in `warpzone/data/profiles/`:
 
 | Profile | For |
 |---|---|
 | `steamos-emudeck` | SteamOS with EmuDeck (Steam Deck, Steam Machine) |
 | `darkos` | dArkOS (EmulationStation and RetroArch, ROMs on an exFAT card); checked on an Anbernic RG351MP |
 | `knulli` | Knulli (EmulationStation and RetroArch, `/userdata` on exFAT); checked on an Anbernic RG40XX V |
+| `android` | Android, from Termux, with ES-DE as an optional frontend; checked on an AYN Odin 3 Portal |
 
-Guides: [Steam Deck / EmuDeck](/warpzone/guides/emudeck/), [Anbernic RG351MP](/warpzone/guides/anbernic/), [Knulli](/warpzone/guides/knulli/) and [Steam Machine](/warpzone/guides/steam-machine/). Another kind of device is described with a profile ([Adding a new console](/warpzone/guides/new-console/)).
+Guides: [Steam Deck / EmuDeck](/warpzone/guides/emudeck/), [Anbernic RG351MP](/warpzone/guides/anbernic/), [Knulli](/warpzone/guides/knulli/), [Android](/warpzone/guides/android/) and [Steam Machine](/warpzone/guides/steam-machine/). Another kind of device is described with a profile ([Adding a new console](/warpzone/guides/new-console/)).
 
 ## Is it safe?
 

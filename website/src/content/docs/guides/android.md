@@ -1,0 +1,102 @@
+---
+title: "Android (AYN Odin 3 Portal)"
+---
+
+The `android` profile is for an Android handheld, with [ES-DE](https://es-de.org) as the frontend. Another frontend works too: leave `frontend` out of `folders`, and the hub's artwork and gamelists are not sent. warpzone and Syncthing run in [Termux](https://termux.dev), without root. The file access it needs was checked on an AYN Odin 3 Portal with Android 15, Termux from the Play Store (Python 3.13, Syncthing 2.1.1), Eden and ARMSX2 3.0.3.
+
+## What it does differently
+
+- **The card is named in the config.** Android mounts a card at `/storage/<card ID>`, so the device's table sets `storage`, a folder on it, and the profile puts everything below that ([Storage of a device](/warpzone/development/design/profiles/#storage-of-a-device)).
+- **warpzone edits no emulator or ES-DE setting.** Android hides the processes of other apps, so warpzone cannot tell whether one is open and leaves its files alone. You set a few paths by hand, once.
+- **Nothing runs on a timer.** Android has no systemd: updating warpzone and `prune` are done by hand.
+- **No tools, songs or emulator settings layer.** A device that lists `tools`, `songs` or `settings` is refused with a clear message.
+
+## Before you start
+
+Copy the saves already on the console somewhere else before the first `provision device`. Save folders sync both ways: when the hub already has saves of the same game, the newer file wins.
+
+### Termux
+
+1. Install Termux and open it once.
+2. In Android's settings, give Termux **All files access** (Special app access) and set its battery use to **Unrestricted**.
+3. In Termux:
+
+```bash
+pkg install python git syncthing
+syncthing generate --no-port-probing
+mkdir -p ~/.termux/boot
+cat > ~/.termux/boot/syncthing <<'EOF'
+#!/data/data/com.termux/files/usr/bin/sh
+termux-wake-lock
+exec syncthing serve --no-browser
+EOF
+chmod 755 ~/.termux/boot/syncthing
+```
+
+`generate` prints the device ID, which goes in the config. Scripts in `~/.termux/boot` run when the console starts; the GitHub and F-Droid builds of Termux need the Termux:Boot app for it, installed from the same place as Termux. Restart the console and check with `pgrep syncthing` that it runs. If Android stops it in the background, turn on **Disable child process restrictions** in the developer options.
+
+### warpzone
+
+```bash
+git clone https://github.com/dagonco/warpzone.git ~/warpzone
+python3 -m venv ~/warpzone-venv
+~/warpzone-venv/bin/pip install ~/warpzone
+```
+
+To update, run `git -C ~/warpzone pull`, the `pip install` again with `--force-reinstall`, and `provision device`.
+
+## Config
+
+```toml
+[devices.odin]
+device_id = "XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
+profile = "android"
+folders = ["library", "saves", "frontend"]
+storage = "/storage/XXXX-XXXX/Emulation"
+self_update = false
+auto_prune = false
+```
+
+`ls /storage` in Termux shows the card's ID. `storage` can be a folder you already use: warpzone adds `library/` and `ES-DE/` to it and leaves the rest alone.
+
+On the hub, make `patterns-odin.stignore` in `library/` ([Whitelists](/warpzone/setup/whitelists/)) and run `provision hub`. Then put the config at `~/.config/warpzone/config.toml` in Termux, with the hub's API key file it names, and run:
+
+```bash
+~/warpzone-venv/bin/warpzone provision device odin --dry-run
+~/warpzone-venv/bin/warpzone provision device odin
+```
+
+## Paths to set by hand
+
+| Where | Setting | Value |
+|---|---|---|
+| ES-DE | ROMs directory | `<storage>/library/roms`, which exists once the first game has arrived |
+| ES-DE | Game media directory | `<storage>/ES-DE/downloaded_media` |
+| ARMSX2 | Data folder | `<storage>/DATA/ARMSX2` |
+| ARMSX2 | Game folder | `<storage>/library/roms/ps2`, this exact folder |
+| Eden | Folders with games, updates and DLC | `<storage>/library/roms/switch`, `<storage>/library/extras/switch` |
+
+ES-DE on Android asks for the ROMs directory only in its first setup. To change it later, quit ES-DE, turn off its **All files access** in Android's settings and open it again: the setup runs once more. Keep the same application data directory, and do not let it create the system directories.
+
+Android gives an emulator access to a game folder only when you choose it in that emulator. If a PS2 game closes with an error when ES-DE starts it, add the game folder above in ARMSX2 itself.
+
+ES-DE starts PS2 games with RetroArch unless told otherwise: with ARMSX2, choose it in ES-DE's main menu, Other settings, Alternative emulators. ES-DE keeps that choice in the system's gamelist, which syncs with the hub, so another console with ES-DE that has no ARMSX2 falls back to its own default.
+
+The media folder holds the artwork of the whole hub, not only of the games in the whitelist, which is why it is on the card.
+
+## Saves
+
+| Emulator | What syncs | Same hub folder as |
+|---|---|---|
+| Eden | Saves and user profiles | Eden on the Steam Deck |
+| ARMSX2 | Memory cards | PCSX2 on the Steam Deck |
+
+- **Switch user profiles.** A save belongs to a user profile, and all the profiles are in one file, so a second console must take the profiles of the first one. Set up one console, let it sync, and on the next one run `provision device` before you create users or play. When both already have users, copy both folders aside first: only one profile file stays in use, and the saves of the other's users no longer show.
+- **PS2 memory cards.** One card holds the saves of every game, and a conflict replaces the whole card. Close the game and let it sync before playing on another console. PCSX2 names its cards `Mcd001.ps2` and ARMSX2 `mcd001.ps2`: select the same file name, capitals included, in both.
+- **Uninstalling Eden** deletes its folder in `Android/data`. Syncthing then stops that folder with an error and sends no deletion to the hub.
+
+Save states are not synced. RetroArch is not in the profile yet: its folders have not been checked on a device.
+
+## A new card
+
+The path of the card changes with the card. See [Storage of a device](/warpzone/development/design/profiles/#storage-of-a-device).

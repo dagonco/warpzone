@@ -48,6 +48,7 @@ export default defineConfig({
             { label: 'Steam Deck / EmuDeck', slug: 'guides/emudeck' },
             { label: 'Anbernic RG351MP', slug: 'guides/anbernic' },
             { label: 'Knulli (Anbernic RG40XX V)', slug: 'guides/knulli' },
+            { label: 'Android (AYN Odin 3 Portal)', slug: 'guides/android' },
             { label: 'Steam Machine', slug: 'guides/steam-machine' },
             { label: 'Adding a new console', slug: 'guides/new-console' },
           ],

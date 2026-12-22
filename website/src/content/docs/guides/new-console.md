@@ -9,7 +9,7 @@ Adding a device takes up to four pieces: a table in the config, a profile if it 
 
 ## Is it a new kind of device?
 
-A profile describes one kind of device, not one device. A second Steam Deck, or a Steam Machine, uses the existing `steamos-emudeck` profile ([Steam Deck and EmuDeck](/warpzone/guides/emudeck/), [Steam Machine](/warpzone/guides/steam-machine/)), a second dArkOS handheld (an Anbernic RG351MP, say) uses `darkos` ([Anbernic](/warpzone/guides/anbernic/)), and a handheld running Knulli (an Anbernic RG40XX V, say) uses `knulli` ([Knulli](/warpzone/guides/knulli/)). In that case skip step 3.
+A profile describes one kind of device, not one device. A second Steam Deck, or a Steam Machine, uses the existing `steamos-emudeck` profile ([Steam Deck and EmuDeck](/warpzone/guides/emudeck/), [Steam Machine](/warpzone/guides/steam-machine/)), a second dArkOS handheld (an Anbernic RG351MP, say) uses `darkos` ([Anbernic](/warpzone/guides/anbernic/)), and a handheld running Knulli (an Anbernic RG40XX V, say) uses `knulli` ([Knulli](/warpzone/guides/knulli/)), and an Android handheld with ES-DE (an AYN Odin 3 Portal, say) uses `android` ([Android](/warpzone/guides/android/)). In that case skip step 3.
 
 A different system (another handheld OS, a PC with its own emulators) needs a profile of its own.
 

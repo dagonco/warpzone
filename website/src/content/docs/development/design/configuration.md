@@ -29,6 +29,7 @@ pin = "v0.3.0"                               # optional: stay on this tag (vX.Y.
 auto_hub = false                             # optional: create the hub folders it lacks (default false)
 auto_prune = true                            # optional: the unattended prune timer (default true with "library")
 exclude_systems = ["ps4", "switch"]          # optional: systems the device does not run (default: none, it runs all)
+# storage = "/storage/XXXX-XXXX"             # the card, for a profile that uses `{storage}` (else refused)
 
 [devices.machine]
 device_id = "ZZZZZZZ-..."

@@ -32,9 +32,11 @@ CONTAINER_MARKERS = ("/.dockerenv", "/run/.containerenv")
 
 
 def platform_family(system: str, os_release: Mapping[str, str]) -> str:
-    """macos, steamos, debian, fedora, arch, linux (unknown Linux) or other."""
+    """macos, android, steamos, debian, fedora, arch, linux (unknown Linux) or other."""
     if system == "Darwin":
         return "macos"
+    if system == "Android":
+        return "android"
     if system != "Linux":
         return "other"
     ids = {os_release.get("ID", "").lower(), *os_release.get("ID_LIKE", "").lower().split()}

@@ -33,7 +33,13 @@ from warpzone.errors import (
     WarpzoneError,
 )
 from warpzone.model import ModelError
-from warpzone.profiles import Profile, ProfileError, available_profiles, load_profile
+from warpzone.profiles import (
+    Profile,
+    ProfileError,
+    available_profiles,
+    for_device,
+    load_profile,
+)
 
 # Everything that talks to the network (provision, prune, doctor, the inbox, the Syncthing
 # client) is imported inside the command that needs it, so `settings apply`, which ES-DE runs
@@ -649,7 +655,7 @@ def _load(args: argparse.Namespace) -> tuple[Config, dict[str, Profile]]:
     }
     # Surface "subscribed to a folder the profile does not define" at load time.
     for device in cfg.devices.values():
-        model.device_specs(cfg, device.name, profiles[device.profile])
+        model.device_specs(cfg, device.name, for_device(profiles, device))
     return cfg, profiles
 
 
@@ -933,7 +939,7 @@ def _settings(args: argparse.Namespace, cfg: Config, profiles: dict[str, Profile
         name = _this_device(cfg, client)
     ctx = settings.make_context(
         name,
-        profiles[cfg.devices[name].profile],
+        for_device(profiles, cfg.devices[name]),
         settings.Env(Path.home(), settings_state.state_dir()),
     )
     if args.settings_command == "audit":
@@ -983,7 +989,7 @@ def _frontend(
     if name is None:
         assert client is not None
         name = _this_device(cfg, client)
-    device, profile = cfg.devices[name], profiles[cfg.devices[name].profile]
+    device, profile = cfg.devices[name], for_device(profiles, cfg.devices[name])
     if profile.artwork is None:
         raise ConfigError(f"profile {profile.name!r} has no [artwork] table: nothing to refresh")
     if "frontend" not in device.folders and not profile.converts_saves(device.folders):
@@ -1006,7 +1012,7 @@ def _play_state(args: argparse.Namespace, cfg: Config, profiles: dict[str, Profi
     from warpzone import diskstatus_io, playstate_device
 
     name = _device(cfg, args.name)
-    device, profile = cfg.devices[name], profiles[cfg.devices[name].profile]
+    device, profile = cfg.devices[name], for_device(profiles, cfg.devices[name])
     if "play-state" not in device.folders:
         raise ConfigError(f"device {name!r} does not list the 'play-state' folder group")
     if profile.artwork is not None:
@@ -1038,7 +1044,7 @@ def _links(args: argparse.Namespace, cfg: Config, profiles: dict[str, Profile]) 
     from warpzone import titlelinks
 
     name = _device(cfg, args.name)
-    device, profile = cfg.devices[name], profiles[cfg.devices[name].profile]
+    device, profile = cfg.devices[name], for_device(profiles, cfg.devices[name])
     if "library" not in device.folders:
         raise ConfigError(f"device {name!r} does not list the 'library' folder group")
     if not profile.links:
@@ -1061,7 +1067,7 @@ def _saves(args: argparse.Namespace, cfg: Config, profiles: dict[str, Profile]) 
     from warpzone import saveconvert_device
 
     name = _device(cfg, args.name)
-    device, profile = cfg.devices[name], profiles[cfg.devices[name].profile]
+    device, profile = cfg.devices[name], for_device(profiles, cfg.devices[name])
     if "saves" not in device.folders:
         raise ConfigError(f"device {name!r} does not list the 'saves' folder group")
     if not profile.save_convert:
@@ -1186,7 +1192,7 @@ def _render_ignores(
     from warpzone import provision
 
     name = _device(cfg, args.name)
-    profile = profiles[cfg.devices[name].profile]
+    profile = for_device(profiles, cfg.devices[name])
     # Artwork folders let in the systems that have a folder in this machine's library.
     scope = provision.artwork_scope(profile, Path.home())
     for spec in model.device_specs(cfg, name, profile, scope):
@@ -1230,7 +1236,7 @@ def _prune(
     problems = prune.prune_device(
         cfg,
         _device(cfg, name),
-        profiles[cfg.devices[name].profile],
+        for_device(profiles, cfg.devices[name]),
         client,
         rep,
         home=Path.home(),
@@ -1274,7 +1280,7 @@ def _provision(
     provision.provision_device(
         cfg,
         name,
-        profiles[cfg.devices[name].profile],
+        for_device(profiles, cfg.devices[name]),
         client,
         _hub_client(cfg, dry_run=args.dry_run),
         rep,

@@ -81,6 +81,7 @@ from warpzone.doctor import (
     run_doctor,
     vita3k_user_id,
 )
+from warpzone.doctor_hints import SYNCTHING_HINTS, SYNCTHING_START_HINTS
 from warpzone.profiles import EmulatorSettings, Profile, SettingsFile, load_profile
 
 RA_KEY = "ra-fake-key-1234567890"  # gitleaks:allow (test fixture, not a real key)
@@ -164,7 +165,13 @@ class PlatformTests(unittest.TestCase):
         self.assertEqual(platform_family("Linux", {"ID": "manjaro", "ID_LIKE": "arch"}), "arch")
         self.assertEqual(platform_family("Linux", STEAMOS), "steamos")
         self.assertEqual(platform_family("Linux", {"ID": "nixos"}), "linux")
+        self.assertEqual(platform_family("Android", {}), "android")
         self.assertEqual(platform_family("Windows", {}), "other")
+
+    def test_android_gets_termux_commands_never_systemd(self) -> None:
+        self.assertIn("pkg install syncthing", hint_for(SYNCTHING_HINTS, "android"))
+        self.assertIn("in Termux", hint_for(SYNCTHING_START_HINTS, "android"))
+        self.assertEqual(hint_for({"linux": "systemctl", "any": "a"}, "android"), "a")
 
     def test_hint_falls_back_to_linux_then_any(self) -> None:
         table = {"macos": "m", "linux": "l", "any": "a"}

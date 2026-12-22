@@ -1,0 +1,50 @@
+name = "android"
+description = "Android, with warpzone and Syncthing running in Termux; checked on an AYN Odin 3 Portal with ES-DE"
+
+# Android mounts a card at /storage/<card ID>, so the device's table says where its data goes:
+# `storage` is a folder on the card (`/storage/XXXX-XXXX/Emulation`) and replaces `{storage}`
+# below. Termux needs "All files access"; with it, it reads and writes the card, the shared
+# storage and other apps' folders in Android/data, and Syncthing's watcher sees their writes.
+#
+# Android hides the processes of other apps from Termux, so warpzone cannot tell whether an
+# emulator or ES-DE is open. This profile therefore has no table that edits a program's files
+# (`[retroarch]`, `[es_systems]`, `[settings.*]`, `[switch_content.*]`...): those paths are set by
+# hand once (see the Android guide). A test keeps it that way.
+
+# The card (exFAT) and the shared storage have no POSIX permissions and no symlinks.
+ignore_perms = true
+
+# `media` is on the card because it holds the artwork of the whole hub, not only of the games
+# in the whitelist: set ES-DE's media directory to it. `esde` is ES-DE's default folder.
+[paths]
+library = "{storage}/library"
+media = "{storage}/ES-DE/downloaded_media"
+esde = "/storage/emulated/0/ES-DE"
+
+# What ES-DE writes in its ROM directory (the first two when it creates the system folders).
+# They are not on the hub, so a receive-only folder would list them as local changes.
+[library]
+ignore = [
+    "(?d)/roms/*/systeminfo.txt",
+    "(?d)/roms/systems.txt",
+    "(?d)/roms/.nomedia",
+]
+
+# The same hub folders as the Steam Deck. A Switch save belongs to a user profile, so the
+# profiles sync too and a game goes on under the same user on every console.
+[saves.eden-saves]
+path = "/storage/emulated/0/Android/data/dev.eden.eden_emulator/files/nand/user/save"
+[saves.eden-profiles]
+path = "/storage/emulated/0/Android/data/dev.eden.eden_emulator/files/nand/system/save/8000000000000010"
+
+# ARMSX2 is PCSX2 for Android and its memory cards are the same files; `{storage}/DATA/ARMSX2` is
+# the data folder chosen in the app. A memory card holds the saves of every game, so close the
+# game on one console before playing on another. Save states stay on the device: PCSX2 loads
+# only those of its own version.
+[saves.pcsx2-saves]
+path = "{storage}/DATA/ARMSX2/memcards"
+
+# Android has no systemd: warpzone is installed by hand in Termux and runs no timers.
+# `self_update = false` and `auto_prune = false` go in the device's table.
+[updater]
+install = "manual"

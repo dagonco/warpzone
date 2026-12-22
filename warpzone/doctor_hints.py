@@ -13,7 +13,8 @@ from warpzone.flatpak import SYNCTHINGY_APP
 #
 # The one place that says how to install things, per platform family. A family is what
 # `platform_family` returns: macos, debian (also Ubuntu and derivatives), fedora (also
-# RHEL-likes), arch, steamos (Arch, but with a read-only root), or linux (anything else).
+# RHEL-likes), arch, steamos (Arch, but with a read-only root), android (Termux), or linux
+# (anything else).
 # `hint_for` falls back from the exact family to "linux" and then to "any". Only add a
 # command here when it is known to be right for that family.
 
@@ -113,12 +114,14 @@ SYNCTHING_HINTS: HintTable = {
     "arch": "sudo pacman -S syncthing && systemctl --user enable --now syncthing",
     "steamos": f"flatpak install flathub {SYNCTHINGY_APP} "
     "(the read-only root rules out system packages)",
+    "android": "pkg install syncthing (in Termux), then run `syncthing serve --no-browser`",
     "any": "install Syncthing from https://syncthing.net/downloads/ and start it",
 }
 SYNCTHING_START_HINTS: HintTable = {
     "macos": "brew services start syncthing (or open the Syncthing app)",
     "steamos": "start SyncThingy (or `systemctl --user start syncthing` if you use the service)",
     "linux": "systemctl --user enable --now syncthing",
+    "android": "run `syncthing serve --no-browser` in Termux",
     "any": "start Syncthing",
 }
 
@@ -127,6 +130,6 @@ def hint_for(table: HintTable, family: str) -> str:
     """The hint for `family`; a specific Linux family falls back to "linux", then "any"."""
     if family in table:
         return table[family]
-    if family not in ("macos", "other") and "linux" in table:
+    if family not in ("macos", "android", "other") and "linux" in table:
         return table["linux"]
     return table["any"]

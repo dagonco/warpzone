@@ -26,7 +26,7 @@ from warpzone.doctor_core import (
     SettingsDevice,
 )
 from warpzone.model import ModelError
-from warpzone.profiles import ProfileError, available_profiles, load_profile
+from warpzone.profiles import ProfileError, available_profiles, for_device, load_profile
 from warpzone.syncthing import _is_loopback
 
 MIN_PYTHON = (3, 11)
@@ -119,14 +119,14 @@ def load_config_state(path: Path) -> ConfigState:
                 name: load_profile(name) for name in {d.profile for d in cfg.devices.values()}
             }
             for device in cfg.devices.values():
-                specs = model.device_specs(cfg, device.name, profiles[device.profile])
+                profile = for_device(profiles, device)
+                specs = model.device_specs(cfg, device.name, profile)
                 for spec in specs:
                     sync_paths[spec.path] = None
                 device_folders.append(DeviceFolders(device.name, device.device_id, tuple(specs)))
                 if "settings" in device.folders:
-                    entry = SettingsDevice(device.name, device.device_id, profiles[device.profile])
+                    entry = SettingsDevice(device.name, device.device_id, profile)
                     settings_devices.append(entry)
-                profile = profiles[device.profile]
                 art = profile.artwork is not None and "frontend" in device.folders
                 if "library" in device.folders and (
                     profile.es_systems

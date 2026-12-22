@@ -21,7 +21,7 @@ from warpzone.config import Config, ConfigError, Device
 from warpzone.model import ModelError
 from warpzone.paths import expand_home
 from warpzone.probes import DeviceProbes
-from warpzone.profiles import Profile, ProfileError
+from warpzone.profiles import Profile, ProfileError, for_device
 from warpzone.report import Reporter
 from warpzone.runners import run_import_check, run_systemctl
 from warpzone.syncthing import Client, scrub
@@ -410,7 +410,7 @@ def run_health(load: Load, name: str | None, probes: Probes, out: Say = print) -
         emit(Finding("device", FAIL, _one_line(str(exc))))
         return finish()
     device = cfg.devices[device_name]
-    profile = profiles[device.profile]
+    profile = for_device(profiles, device)
     emit(Finding("device", OK, f"{device_name} ({profile.name})"))
     for step in plan_steps(device, profile):
         emit(_run_step(step, probes, cfg, device_name, profile))

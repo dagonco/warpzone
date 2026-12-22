@@ -94,6 +94,10 @@ folders = ["library", "tools", "saves", "frontend", "bios", "settings"]
 # names of lower-case letters, digits, '-' and '_'. Default: none, the device runs all.
 # exclude_systems = ["ps4", "switch"]
 
+# Only for a profile whose paths use `{storage}` (required there, refused elsewhere): where this
+# device's data goes on its card.
+# storage = "/storage/XXXX-XXXX/Emulation"
+
 [devices.machine]
 device_id = "CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC"
 profile = "steamos-emudeck"

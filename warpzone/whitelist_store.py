@@ -23,7 +23,7 @@ from warpzone.config import Config
 from warpzone.errors import WarpzoneError
 from warpzone.model import LIBRARY_ID
 from warpzone.paths import expand_home
-from warpzone.profiles import Profile
+from warpzone.profiles import Profile, for_device
 from warpzone.syncthing import Client, SyncthingError
 
 KEEP_BACKUPS = 50
@@ -505,7 +505,7 @@ def excluded_system_report(
         candidates: list[Path] = []
         if root is not None:
             candidates.append(whitelist_path(root, name))
-        library = profiles[device.profile].paths.get("library")
+        library = for_device(profiles, device).paths.get("library")
         if library:
             candidates.append(Path(expand_home(library, home)) / ignores.device_file(name))
         try:
