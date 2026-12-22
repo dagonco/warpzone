@@ -143,6 +143,14 @@ can jump after a boot. Only the copy whose PID is in `termux-boot.pid` in that f
 new version takes over without killing anything. With `auto_prune = false` the script leaves the
 prune out. The other timers have no Termux version.
 
+`warpzone/data/termux.sh DEVICE` is the installer, run from a clone. When the config has no table
+for the device it installs the packages, makes Syncthing's keys if there are none, starts it and
+prints that table; it never edits the config, which belongs to the hub's side. It checks first that
+it can write to `storage`, since Android refuses that until the user gives Termux access to all
+files. When the config has the table it runs
+[`updater.sh install`](/warpzone/development/design/self-update/), which does the rest as on
+any console.
+
 ## Library exclusions and BIOS placements
 
 EmuDeck replaces several folders inside `~/Emulation/bios` with symlinks to the

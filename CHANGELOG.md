@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Profiles take `[retroarch] format = "batocera-conf"`, to set RetroArch's keys as `global.retroarch.<key>` lines of Batocera's settings file, and `[es_systems] systems`, to move only the listed systems to the library. The artwork converter has a `batocera` format that keeps Batocera's `<gametime>`.
 - The `android` profile, for an Android handheld with ES-DE (checked on an AYN Odin 3 Portal): warpzone and Syncthing run in Termux, the library goes on the card, and Eden's saves and user profiles and ARMSX2's memory cards sync with the hub folders the Steam Deck uses. `warpzone doctor` knows Android and suggests Termux commands. See [Android (AYN Odin 3 Portal)](https://dagonco.github.io/warpzone/guides/android/).
 - On Android, `provision device` writes a Termux boot script that starts Syncthing with the console, starts it again if it stops, and prunes every hour (`scheduler = "termux"` in the profile).
+- `warpzone/data/termux.sh`, an installer for Android: in Termux it installs what warpzone needs, starts Syncthing, prints the console's table for the config and, once the config has it, installs warpzone.
 - Device tables take `storage`, a folder on the device's card that replaces `{storage}` in the paths of a profile, for systems where the path of the card names the card, such as Android.
 
 ### Fixed

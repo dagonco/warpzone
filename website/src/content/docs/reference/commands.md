@@ -692,6 +692,22 @@ sh src/warpzone/data/updater.sh install deck
 sh src/warpzone/data/updater.sh install deck --channel rc -- --dry-run
 ```
 
+### `termux.sh`
+
+The installer for Android, run in Termux from a `git clone` ([Android](/warpzone/guides/android/)). When the config has no `[devices.DEVICE]` table it installs the packages, starts Syncthing and prints the table to add; when it has one it runs `updater.sh install DEVICE`. It never edits the config, and running it again is safe.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `DEVICE` | required | Device name: lowercase letters, digits, `-` and `_`. |
+| `--storage DIR` | `Emulation` on the only card | The `storage` of the printed table. |
+| `-- ARGS...` | none | Everything after `--` goes to `updater.sh install`. |
+
+Exit `0` when it printed the table, `1` when it refused or failed, `2` for bad arguments; with the table in the config, the exit code of `updater.sh install`.
+
+```bash
+sh ~/.local/share/warpzone/src/warpzone/data/termux.sh odin
+```
+
 ### `updater.sh menu`
 
 Says whether the frontend (ES-DE, or the profile's own frontend) is running: prints `open` and exits `0`, prints `closed` and exits `1`, or prints `unknown` and exits `2`.

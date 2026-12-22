@@ -15,31 +15,19 @@ The `android` profile is for an Android handheld, with [ES-DE](https://es-de.org
 
 Copy the saves already on the console somewhere else before the first `provision device`. Save folders sync both ways: when the hub already has saves of the same game, the newer file wins.
 
-### Termux
+## Install
 
-1. Install Termux and open it once.
+1. Install Termux and open it once. The GitHub and F-Droid builds also need the Termux:Boot app, from the same place, to run scripts when the console starts; open it once too.
 2. In Android's settings, give Termux **All files access** (Special app access) and set its battery use to **Unrestricted**.
-3. In Termux:
+3. In Termux, with a name of your choice for the console (`odin` here):
 
 ```bash
-pkg install python git syncthing
-syncthing generate --no-port-probing
-syncthing serve --no-browser > /dev/null 2>&1 &
+pkg upgrade && pkg install git
+git clone https://github.com/dagonco/warpzone.git ~/.local/share/warpzone/src
+sh ~/.local/share/warpzone/src/warpzone/data/termux.sh odin
 ```
 
-`generate` prints the device ID, which goes in the config. The last line starts Syncthing for the first `provision device`; from then on the boot script does it. The GitHub and F-Droid builds of Termux need the Termux:Boot app to run scripts at boot, installed from the same place as Termux.
-
-### warpzone
-
-```bash
-git clone https://github.com/dagonco/warpzone.git ~/warpzone
-python3 -m venv ~/warpzone-venv
-~/warpzone-venv/bin/pip install ~/warpzone
-```
-
-To update, run `git -C ~/warpzone pull`, the `pip install` again with `--force-reinstall`, and `provision device`.
-
-## Config
+The script installs Python and Syncthing, starts Syncthing and prints the console's table for the config:
 
 ```toml
 [devices.odin]
@@ -50,14 +38,12 @@ storage = "/storage/XXXX-XXXX/Emulation"
 self_update = false
 ```
 
-`ls /storage` in Termux shows the card's ID. `storage` can be a folder you already use: warpzone adds `library/` and `ES-DE/` to it and leaves the rest alone.
+`storage` is the folder `Emulation` on the card. Add `--storage DIR` to the command for another one, or when the console has no card or more than one. It can be a folder you already use: warpzone adds `library/` and `ES-DE/` to it and leaves the rest alone.
 
-On the hub, make `patterns-odin.stignore` in `library/` ([Whitelists](/warpzone/setup/whitelists/)) and run `provision hub`. Then put the config at `~/.config/warpzone/config.toml` in Termux, with the hub's API key file it names, and run:
+4. On the hub, add the table to the config, make `patterns-odin.stignore` in `library/` ([Whitelists](/warpzone/setup/whitelists/)) and run `provision hub`.
+5. Copy the config to `~/.config/warpzone/config.toml` in Termux, with the hub's API key file it names, and run the last command of step 3 again. Now it installs the newest release and runs `provision device`.
 
-```bash
-~/warpzone-venv/bin/warpzone provision device odin --dry-run
-~/warpzone-venv/bin/warpzone provision device odin
-```
+To update warpzone later, run that same command. Everything after `--` goes to [`updater.sh install`](/warpzone/reference/commands/#updatersh-install): `-- --channel rc` takes release candidates too.
 
 Restart the console, unlock it and check with `pgrep syncthing` in Termux that it runs. If Android stops it in the background, turn on **Disable child process restrictions** in the developer options. The output of the last hourly prune is in `~/.local/state/warpzone/prune.log`. With `auto_prune = false` the script only looks after Syncthing.
 
