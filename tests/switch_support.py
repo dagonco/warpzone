@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import struct
 from collections.abc import Mapping, Sequence
@@ -81,6 +82,50 @@ def make_real_nsz(sections: Sequence[Sequence[int]], pad: int = 0, first_at: int
 
 def make_nsz(nsp: bytes) -> bytes:
     return NSZ_MAGIC + nsp
+
+
+def nup_package(
+    title_id: str,
+    version: int = 0,
+    kind: int = 0,
+    *,
+    flags: int = 0,
+    exefs: bool = True,
+    romfs: bool = True,
+    title: str = "",
+) -> dict:
+    """One package for `make_nup`; `kind` is 0 game, 1 update, 2 DLC."""
+    return {
+        "tid": int(title_id, 16),
+        "version": version,
+        "kind": kind,
+        "flags": flags,
+        "exefs": 1 if exefs else 0xFFFFFFFF,
+        "romfs": 2 if romfs else 0xFFFFFFFF,
+        "title": title.encode(),
+    }
+
+
+def make_nup(*packages: dict, data: bytes = b"game data") -> bytes:
+    """A small NUP container: superblock, package records, `data`, one meta block each."""
+    toc_size = 0x30 + 0x40 * len(packages)
+    blob = (0x80 + toc_size + 15) // 16 * 16
+    records, metas = b"", b""
+    for p in packages:
+        meta = b""
+        if p["title"]:  # an unknown record first: readers skip it
+            meta = struct.pack("<HHI", 0x8001, 0, 3) + b"xyz"
+            meta += struct.pack("<HHI", 5, 0, len(p["title"])) + p["title"]
+        at = blob + len(data) + len(metas) if meta else 0
+        records += struct.pack("<QIIII", p["tid"], 0, p["exefs"], p["romfs"], p["version"])
+        records += struct.pack("<BBHIQI", p["kind"], p["flags"], 0, 0, at, len(meta)) + bytes(20)
+        metas += meta
+    toc = b"TOC\x01" + struct.pack("<I", len(packages)) + bytes(0x28) + records
+    total = blob + len(data) + len(metas)
+    head = b"NUP\x01" + struct.pack("<HHQQ", 0x80, 1, 0x80, toc_size)
+    head += hashlib.sha256(toc).digest()
+    head += struct.pack("<QQII", blob, total, len(packages), 0) + bytes(48)
+    return head + toc.ljust(blob - 0x80, b"\0") + data + metas
 
 
 def write_titledb(directory: Path, regions: Mapping[str, Sequence[dict]]) -> Path:

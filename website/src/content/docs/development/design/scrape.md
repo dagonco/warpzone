@@ -267,7 +267,7 @@ and not by what the catalog holds as the game:
   there the staged name, the entry's `<path>`, the media stem and the memory keys are all that
   path, and the catalog file is untouched. The Vita folder has no base.
 - *Extensions.* Skyscraper's `ps4` platform lists no `.desktop`, so its calls also get
-  `--addext '*.desktop'` (`scrape.EXTRA_EXTENSIONS`, like `.zcci`); its `psvita` platform lists
+  `--addext '*.desktop'` (`scrape.EXTRA_EXTENSIONS`, like `.zcci`, and `.nup` for `switch`); its `psvita` platform lists
   `*.psvita`, `wiiu` lists `*.wua` among its formats and `xbox360` `*.iso`.
 
 Skyscraper adds `.zip`, `.7z` and `.m3u` to every platform's formats, which covers the zips

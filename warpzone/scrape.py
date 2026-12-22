@@ -481,8 +481,12 @@ _FLAGS: dict[str, tuple[str, ...]] = {
 # Extensions Skyscraper's platform does not list but warpzone stages (`--addext`), by Skyscraper
 # platform. Its `3ds` platform lists only `*.3ds` and `*.cci`, so Azahar's compressed image would
 # be skipped, and a batch that names it is refused as not found; its `ps4` platform lists no
-# `.desktop`, the launcher a PS4 game is staged as.
-EXTRA_EXTENSIONS: dict[str, tuple[str, ...]] = {"3ds": ("*.zcci",), "ps4": ("*.desktop",)}
+# `.desktop`, the launcher a PS4 game is staged as; its `switch` platform lists no `.nup`.
+EXTRA_EXTENSIONS: dict[str, tuple[str, ...]] = {
+    "3ds": ("*.zcci",),
+    "ps4": ("*.desktop",),
+    "switch": ("*.nup",),
+}
 
 
 def skyscraper_args(

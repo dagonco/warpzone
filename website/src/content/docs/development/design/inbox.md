@@ -402,7 +402,7 @@ A Switch dump is identified by its TitleID and version, not by a DAT, named afte
 blawar/titledb and filed under the library's existing conventions. The code is in
 `warpzone/inbox_switch.py`, a second handler in `inbox.kind_handlers()`.
 
-- **Which items.** A top-level `.nsp`, `.nsz`, `.xci` or `.xcz`, or a folder or archive
+- **Which items.** A top-level `.nsp`, `.nsz`, `.nup`, `.xci` or `.xcz`, or a folder or archive
   (`.zip` by its directory, `.7z` and `.rar` by `bsdtar -tf`) holding at least one. The item
   is taken whole: its Switch files are placed, and any other file in it (sidecars aside) is
   named in the review reason. Archives are unpacked into the work folder with the same
@@ -456,8 +456,30 @@ blawar/titledb and filed under the library's existing conventions. The code is i
   `not hash-checked by nsz: ticketless dump` in the item's report. Anything else is a review
   and the partial output is deleted with the work folder. Only the `.nsp` reaches the library. `.xci` and `.xcz` are reviewed with the
   reason that no tool converts them cleanly.
+- **NUP containers.** A `.nup` ([format](https://github.com/a55uka/nup/blob/meow/SPEC.md)) holds
+  unencrypted Switch or Switch 2 content, so it needs neither `nsz` nor the keys file and is
+  filed as it is, with the names above and the `.nup` suffix. `warpzone/inbox_nup.py` reads its
+  superblock and package records (TitleID, version, kind). It refuses a file whose size is not
+  the one in the header (a cut copy), a table of contents whose SHA-256 does not match, and an
+  unknown format version, flag or package kind. The game data is not hash-checked (most of it is
+  Zstandard, which the standard library of Python 3.11 cannot read) and the report says so. The
+  package record decides the kind, not the TitleID, because an update may carry the TitleID of
+  its game; any other disagreement is a review. `inbox_nup.main_package` picks the package the
+  file is filed as:
+  - the base game, at the version of the newest update packed with it (the report counts the
+    updates and DLC inside);
+  - without one, the newest update flagged `standalone_update` that has both an ExeFS and a
+    RomFS: it was packed with the whole game in it, so it is filed as the game (`[BASE]`), with
+    a note;
+  - otherwise the only package, as an update or DLC. Several packages with no game, or several
+    games, are a review.
+
+  Names come from titledb. A game or update that is not there, or a run with no `titledb_dir`,
+  uses the title in the container (normalized like any other) and says so; a DLC always needs
+  titledb for the name of its game. Switch 2 games share the `switch` folders: the TitleID
+  (`0400...`) tells them apart, and the whitelist decides which device gets them.
 - **Never overwrites.** The library is indexed once per run by `[TitleID][vN]` in file
-  names (`roms/switch`, `extras/switch/updates`, `extras/switch/dlc`). The same TitleID and
+  names, and the kind (in a `.nup`, its `[BASE]`, `[UPD]` or `[DLC]`) (`roms/switch`, `extras/switch/updates`, `extras/switch/dlc`). The same TitleID and
   version, under any name, with identical bytes (size, then SHA-256) is "already in the
   library"; different bytes are a review. Placement goes through `<name>.part`, read back
   and renamed, as everywhere else.

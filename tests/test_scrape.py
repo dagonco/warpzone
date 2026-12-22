@@ -121,7 +121,10 @@ class PlatformTableTest(unittest.TestCase):
         self.assertEqual(scrape.FRONTEND_BASES["model2"], "roms/")
 
     def test_extra_extensions_are_only_for_the_systems_that_need_them(self):
-        self.assertEqual(scrape.EXTRA_EXTENSIONS, {"3ds": ("*.zcci",), "ps4": ("*.desktop",)})
+        self.assertEqual(
+            scrape.EXTRA_EXTENSIONS,
+            {"3ds": ("*.zcci",), "ps4": ("*.desktop",), "switch": ("*.nup",)},
+        )
         self.assertLessEqual(set(scrape.EXTRA_EXTENSIONS), set(scrape.PLATFORMS.values()))
 
     def test_launcher_and_subfolder_systems_have_their_own_platform_name(self):

@@ -234,7 +234,7 @@ warpzone inbox --apply
 
 ## Switch games
 
-`.nsp` and `.nsz` files (loose, in a folder or in an archive) are identified by what is inside them, named after [blawar/titledb](https://github.com/blawar/titledb) and filed the way the library already has them:
+`.nsp`, `.nsz` and `.nup` files (loose, in a folder or in an archive) are identified by what is inside them, named after [blawar/titledb](https://github.com/blawar/titledb) and filed the way the library already has them:
 
 | Kind | Where | Name |
 |---|---|---|
@@ -247,6 +247,7 @@ The TitleID decides the kind (a game ends in `000`, an update in `800`, anything
 Titles come from a local clone of titledb (`git clone --depth 1 https://github.com/blawar/titledb`, set `titledb_dir` to it; `git pull` updates it). Punctuation is made ASCII (`:` becomes ` -`, curly quotes become straight), words in capitals are written normally (short acronyms and roman numerals stay), and unsafe characters are dropped. A DLC that titledb only lists inside a bundle is named `<Bundle> (part N of M)` in the bundle's order.
 
 - `.nsz` is decompressed with `nsz -D` into the work folder and only the `.nsp` is placed. Because `nsz` exits 0 on some damaged files, the result is checked again: `nsz -V` must verify it and its PFS0 header must parse. A ticketless dump has no hash check in `nsz` (it prints `[TICKETLESS]` instead of `[VERIFIED]`); it is placed all the same, with the note "not hash-checked by nsz: ticketless dump".
+- `.nup` (an [unencrypted container](https://github.com/a55uka/nup) for Switch and Switch 2 dumps) is filed as it is, with the names above ending in `.nup`. It needs neither `nsz` nor your keys. Its header and table of contents are checked, so a cut copy goes to review, but the game data is not: run `nup verify` for that. A container packed as an update that holds a whole game is filed as the game. Switch 2 games go in the same `switch` folders. Only whitelist a `.nup` on a device whose emulator opens that format.
 - `.xci` and `.xcz` are never converted (no tool does it cleanly); they go to review with the reason.
 - Without `nsz` or the keys file, an `.nsp` falls back to the `[TitleID][vN]` in its file name and the report says so. A `.nsz` cannot be read and goes to review. A title titledb does not know, or an `.nsp` holding several titles, goes to review.
 - A file is never overwritten. The check is by TitleID and version wherever the library has it: the same bytes are "already in the library", different bytes go to review.

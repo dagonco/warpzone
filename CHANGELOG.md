@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- `warpzone inbox` files `.nup` containers, the unencrypted format for Switch and Switch 2 dumps, in the `switch` folders. It reads the TitleID, version and kind from the container, so it needs neither `nsz` nor the keys file, and falls back to the title in the container when titledb does not know the game. A container packed as an update that holds a whole game is filed as the game. Before, a `.nup` went to review as `no DAT match`. See [Switch games](https://dagonco.github.io/warpzone/setup/inbox/#switch-games).
 - The `knulli` profile, for a handheld running Knulli (checked on an Anbernic RG40XX V): the library in `/userdata/warpzone/library`, the hub's systems moved in EmulationStation's system list (ports and tools stay), RetroArch's BIOS and save folders set through `knulli.conf`, RetroArch saves and Nintendo DS saves (DraStic) synced, and the hub's scrape as covers and logos. Knulli has no systemd and no git: warpzone is installed by hand and runs no timers. See [Knulli (Anbernic RG40XX V)](https://dagonco.github.io/warpzone/guides/knulli/).
 - Profiles take `[retroarch] format = "batocera-conf"`, to set RetroArch's keys as `global.retroarch.<key>` lines of Batocera's settings file, and `[es_systems] systems`, to move only the listed systems to the library. The artwork converter has a `batocera` format that keeps Batocera's `<gametime>`.
 

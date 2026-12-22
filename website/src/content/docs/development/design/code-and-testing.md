@@ -85,6 +85,7 @@ warpzone/
   inbox.py           unpack, identify, convert, place, file the originals
   sfo.py             the key/value table of a PARAM.SFO (pure; PS3 discs and PS4 packages)
   inbox_switch.py    Switch games: identify with nsz, titledb names, decompress, place
+  inbox_nup.py       the `.nup` container of Switch and Switch 2 dumps: header, package records, which one it is filed as
   inbox_mame.py      arcade sets: MAME / FBNeo / 2003-Plus fit, emulator choice, gamelist backup and write
   inbox_console_iso.py  PS3, Xbox, Xbox 360 and Wii U images: identify by signature, place
   inbox_ps4.py       PS4 packages: extract with orbis-pkg-util, place a game, update or DLC
@@ -299,6 +300,9 @@ build the image; the `image` job of the weekly and manual runs does (see "CI" be
   with a stand-in `nsz` (placement of games, updates, DLC and bundle parts, `.nsz`
   decompression and every way it can fail, name fallback, conflicts, review reasons, the
   keys content never shown).
+- NUP tests (`test_inbox_nup.py`): every header and table of contents that is refused, and the
+  package a container is filed as, as pure functions; whole runs with tiny containers (game,
+  stand-alone update, update, DLC, names without titledb, damaged and cut files, conflicts).
 - Arcade tests (`test_inbox_mame.py`): set database parsing and its cache, fit,
   set identification and the emulator decision as pure functions over tiny synthetic
   XML databases (BIOS alternatives, merged and split clones, devices, optional and nodump

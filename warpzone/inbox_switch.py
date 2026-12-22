@@ -1,12 +1,12 @@
 """Nintendo Switch support for `warpzone inbox`: identify, decompress, name and place.
 
 A Switch dump (`.nsp`, or `.nsz` which is compressed) is identified by its TitleID and version
-(read with `nsz --info`), named after blawar/titledb and filed in the library. `HANDLER` is
-registered in `kind_handlers`. The decisions (`classify`, `base_title_id`, `normalize_text`,
-`dlc_display_name`, `build_names`, `parse_nsz_info`, `parse_pfs0`, `nsp_size`,
-`ids_from_filename`, `verdict`) are pure; the rest touches the disk or runs `nsz`. The keys file
-is only passed to `nsz` by path: its content is never read, printed or logged. See
-development/design/inbox.md, "Switch games".
+(read with `nsz --info`; a `.nup` says them itself, see `inbox_nup`), named after
+blawar/titledb and filed in the library. `HANDLER` is registered in `kind_handlers`. The
+decisions (`classify`, `base_title_id`, `normalize_text`, `dlc_display_name`, `build_names`,
+`parse_nsz_info`, `parse_pfs0`, `nsp_size`, `ids_from_filename`, `library_key`, `verdict`) are
+pure; the rest touches the disk or runs `nsz`. The keys file is only passed to `nsz` by path: its
+content is never read, printed or logged. See development/design/inbox.md, "Switch games".
 """
 
 from __future__ import annotations
@@ -23,14 +23,15 @@ import unicodedata
 import weakref
 import zipfile
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from warpzone import inbox_core, safefile
+from warpzone import inbox_core, inbox_nup, safefile
 from warpzone.errors import WarpzoneError
 from warpzone.inbox_core import Context, InboxError, ItemFailure, ItemResult, Options, UnitResult
 
-EXTENSIONS = frozenset({".nsp", ".nsz", ".xci", ".xcz"})
+EXTENSIONS = frozenset({".nsp", ".nsz", ".nup", ".xci", ".xcz"})
+LIBRARY_EXTENSIONS = frozenset({".nsp", ".nup"})  # what the library holds
 BASE, UPD, DLC = "BASE", "UPD", "DLC"
 FOLDERS = {UPD: "extras/switch/updates", DLC: "extras/switch/dlc"}
 BASE_FOLDER = "roms/switch"
@@ -54,12 +55,20 @@ KNOWN_ACRONYMS = frozenset(
 )
 # The CNMT title type (printed by nsz in hex) of each kind.
 TITLE_TYPES = {0x80: BASE, 0x81: UPD, 0x82: DLC}
+NUP_KINDS = {
+    inbox_nup.KIND_BASE: BASE,
+    inbox_nup.KIND_UPDATE: UPD,
+    inbox_nup.KIND_ADDON: DLC,
+}
+NO_TITLEDB_NOTE = "titledb_dir is not set: named after the title in the file"
+NUP_NOTE = "NUP container: only its table of contents is checked, not the game data"
 XCI_REASON = (
     "XCI cartridge images are not converted: no tool warpzone uses turns them into an NSP "
     "cleanly. Convert it to .nsp yourself and drop that, or keep the XCI outside the library"
 )
 
 _ID = re.compile(r"\[([0-9A-Fa-f]{16})\]\[v(\d+)\]")
+_KIND_TAG = re.compile(r"\[(BASE|UPD|DLC)\]")
 _ROMAN = re.compile(r"^(?=[IVXLCDM]+$)M{0,4}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$")
 _WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)*")
 _REGION_FILE = re.compile(r"^[A-Za-z]{2}\.[a-z]{2}\.json$")
@@ -114,6 +123,17 @@ def ids_from_filename(name: str) -> tuple[str, int] | None:
     """(TitleID, version) from a `[0100...][v0]` in a file name."""
     m = _ID.search(name)
     return (m.group(1).upper(), int(m.group(2))) if m else None
+
+
+def library_key(name: str) -> tuple[str, int, str] | None:
+    """(TitleID, version, kind) of a library file from its name. An update in a `.nup` may
+    carry the TitleID of its game, so there the kind is the `[UPD]` of the name."""
+    ids = ids_from_filename(name)
+    ext = os.path.splitext(name)[1].lower()
+    if not ids or ext not in LIBRARY_EXTENSIONS:
+        return None
+    tag = _KIND_TAG.search(name) if ext == ".nup" else None
+    return ids[0], ids[1], tag.group(1) if tag else classify(ids[0])
 
 
 def _shouting(word: str) -> bool:
@@ -199,12 +219,17 @@ def dlc_display_name(
 
 
 def build_names(
-    kind: str, title_id: str, version: int, title: str, dlc_name: str | None = None
+    kind: str,
+    title_id: str,
+    version: int,
+    title: str,
+    dlc_name: str | None = None,
+    ext: str = ".nsp",
 ) -> tuple[str, str]:
     """(library folder, file name) for a game; `title` is the already normalized name of
     the game. Updates and DLC get a sub-folder named after the game."""
     title = truncate_bytes(title, TITLE_BYTES)
-    tag = f"[{title_id}][v{version}][{kind}].nsp"
+    tag = f"[{title_id}][v{version}][{kind}]{ext}"
     if kind == DLC:
         if not dlc_name:
             raise ValueError("a DLC needs a name")
@@ -518,7 +543,7 @@ class SwitchState:
     """What is shared by the files of one run: the titledb and an index of the library."""
 
     titledb: TitleDb | None = None
-    index: dict[tuple[str, int], list[Path]] | None = None
+    index: dict[tuple[str, int, str], list[Path]] | None = None
 
 
 @dataclass
@@ -661,17 +686,17 @@ def same_bytes(a: Path, b: Path) -> bool:
         return False
 
 
-def library_index(library: Path) -> dict[tuple[str, int], list[Path]]:
-    """Every Switch file of the library by (TitleID, version), wherever it is named."""
-    found: dict[tuple[str, int], list[Path]] = {}
+def library_index(library: Path) -> dict[tuple[str, int, str], list[Path]]:
+    """Every Switch file of the library by `library_key`, wherever it is named."""
+    found: dict[tuple[str, int, str], list[Path]] = {}
     roots = [library / BASE_FOLDER, *(library / f for f in FOLDERS.values())]
     for root in roots:
         for base, dirs, names in os.walk(root):
             dirs[:] = [d for d in dirs if d != "@eaDir"]
             for name in names:
-                ids = ids_from_filename(name)
-                if ids and name.lower().endswith(".nsp"):
-                    found.setdefault(ids, []).append(Path(base) / name)
+                key = library_key(name)
+                if key:
+                    found.setdefault(key, []).append(Path(base) / name)
     return found
 
 
@@ -737,6 +762,56 @@ def resolve_names(db: TitleDb, cnmt: Cnmt) -> tuple[str, str, str]:
     return kind, folder, name
 
 
+def identify_nup(path: Path, rel: str, notes: list[str]) -> tuple[str, inbox_nup.Package]:
+    """(kind, package) a `.nup` is filed as, from its own table of contents: no keys and no
+    `nsz`. The package record says the kind; a TitleID that cannot be of that kind is refused."""
+    try:
+        packages = inbox_nup.read_nup(path)
+        package = inbox_nup.main_package(packages)
+    except inbox_nup.NupError as exc:
+        raise SwitchError(f"{rel}: {exc}") from exc
+    kind, by_id = NUP_KINDS[package.kind], classify(package.title_id)
+    has_base = any(p.kind == inbox_nup.KIND_BASE for p in packages)
+    if kind == BASE and not has_base and by_id == UPD:
+        package, by_id = replace(package, title_id=base_title_id(package.title_id)), BASE
+    if by_id != kind and not (kind == UPD and by_id == BASE):
+        raise SwitchError(
+            f"{package.title_id}: the NUP package says {kind} but the TitleID says {by_id}"
+        )
+    notes.append(NUP_NOTE)
+    if kind == BASE and not has_base:
+        notes.append("packed as an update, with a whole game in it: filed as the game")
+    elif len(packages) > 1:
+        updates = sum(p.kind == inbox_nup.KIND_UPDATE for p in packages)
+        addons = sum(p.kind == inbox_nup.KIND_ADDON for p in packages)
+        notes.append(f"holds the game with {updates} update(s) and {addons} DLC")
+    return kind, package
+
+
+def resolve_nup_names(
+    db: TitleDb | None, kind: str, package: inbox_nup.Package, notes: list[str]
+) -> tuple[str, str]:
+    """(library folder, file name) of a `.nup`: from titledb, else (for a game or an update)
+    from the title the container holds."""
+    game = base_title_id(package.title_id)
+    raw = db.name(game) if db else None
+    if not raw and kind != DLC and package.title:
+        raw = package.title
+        notes.append("not in titledb: named after the title in the file" if db else NO_TITLEDB_NOTE)
+    if not raw:
+        raise SwitchError(f"{package.title_id}: its game ({game}) is not in titledb")
+    title = normalize_text(raw)
+    if not title:
+        raise SwitchError(f"{game}: the name {raw!r} is empty once normalized")
+    dlc: str | None = None
+    if kind == DLC:
+        dlc = dlc_display_name(title, *db.dlc(package.title_id)) if db else None
+        dlc = dlc or dlc_display_name(title, package.title or None, None)
+        if not dlc:
+            raise SwitchError(f"{package.title_id}: this DLC is not in titledb")
+    return build_names(kind, package.title_id, package.version, title, dlc, ".nup")
+
+
 def _titledb(env: SwitchEnv, state: SwitchState) -> TitleDb:
     if state.titledb is None:
         if not env.titledb_dir:
@@ -768,9 +843,15 @@ def _process(
     ext = path.suffix.lower()
     if ext in (".xci", ".xcz"):
         raise SwitchError(f"{rel}: {XCI_REASON}")
-    cnmt = identify(env, path, rel, out.notes)
-    db = _titledb(env, state)
-    kind, folder, name = resolve_names(db, cnmt)
+    if ext == ".nup":
+        kind, package = identify_nup(path, rel, out.notes)
+        named_by = _titledb(env, state) if env.titledb_dir or kind == DLC else None
+        folder, name = resolve_nup_names(named_by, kind, package, out.notes)
+        title_id, version = package.title_id, package.version
+    else:
+        cnmt = identify(env, path, rel, out.notes)
+        kind, folder, name = resolve_names(_titledb(env, state), cnmt)
+        title_id, version = cnmt.title_id, cnmt.version
     out.kind = kind
     rel_folder = folder
     out.folder = "" if kind == BASE else FOLDERS[kind]
@@ -778,7 +859,7 @@ def _process(
     dest = env.library / rel_folder / name
     if state.index is None:
         state.index = library_index(env.library)
-    known = [p for p in state.index.get((cnmt.title_id, cnmt.version), []) if p.exists()]
+    known = [p for p in state.index.get((title_id, version, kind), []) if p.exists()]
     if ext == ".nsz":
         out.notes.append("compressed: it is decompressed to .nsp for the library")
     if not env.apply:
@@ -798,7 +879,7 @@ def _process(
         assert existing is not None
         shown = existing.relative_to(env.library).as_posix()
         raise SwitchError(
-            f"{name}: a different file for {cnmt.title_id} v{cnmt.version} is already in the "
+            f"{name}: a different file for {title_id} v{version} is already in the "
             f"library ({shown})"
         )
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -811,7 +892,7 @@ def _process(
         os.rename(part, dest)
     finally:
         part.unlink(missing_ok=True)
-    state.index.setdefault((cnmt.title_id, cnmt.version), []).append(dest)
+    state.index.setdefault((title_id, version, kind), []).append(dest)
     out.outcome = "placed"
     shutil.rmtree(scratch, ignore_errors=True)  # a decompressed copy can be many GiB
 
@@ -833,8 +914,8 @@ def is_switch_name(name: str) -> bool:
 
 
 class SwitchHandler:
-    """Switch dumps: an `.nsp` / `.nsz` / `.xci` / `.xcz` in the inbox, or a folder or archive
-    holding at least one. The item is taken over whole: its Switch files are placed and
+    """Switch dumps: an `.nsp` / `.nsz` / `.nup` / `.xci` / `.xcz` in the inbox, or a folder or
+    archive holding at least one. The item is taken over whole: its Switch files are placed and
     anything else in it is named in the review reason."""
 
     def validate(self, opts: Options) -> None:
