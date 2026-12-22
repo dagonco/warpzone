@@ -37,7 +37,16 @@ class ProfileTests(unittest.TestCase):
 
     def test_saves_go_to_the_folders_of_the_steam_deck(self) -> None:
         deck = load_profile("steamos-emudeck")
-        self.assertEqual(set(PROFILE.saves), {"eden-saves", "eden-profiles", "pcsx2-saves"})
+        self.assertEqual(
+            set(PROFILE.saves),
+            {
+                "eden-saves",
+                "eden-profiles",
+                "pcsx2-saves",
+                "retroarch-saves",
+                "retroarch-states",
+            },
+        )
         self.assertLessEqual(set(PROFILE.saves), set(deck.saves))
 
     def test_eden_keeps_the_layout_of_its_nand(self) -> None:
@@ -60,6 +69,16 @@ class ProfileTests(unittest.TestCase):
     def test_what_es_de_writes_in_the_rom_directory_is_never_synced(self) -> None:
         for name in ("/roms/*/systeminfo.txt", "/roms/systems.txt", "/roms/.nomedia"):
             self.assertIn(f"(?d){name}", PROFILE.library_ignore)
+
+    def test_what_cores_write_next_to_the_bios_is_ignored_as_on_the_steam_deck(self) -> None:
+        written = {p for p in PROFILE.library_ignore if "/bios/" in p}
+        self.assertIn("/bios/dc/vmu_save_*.bin", written)
+        self.assertLessEqual(written, set(load_profile("steamos-emudeck").library_ignore))
+
+    def test_retroarchs_folders_wait_for_retroarch(self) -> None:
+        for key in ("retroarch-saves", "retroarch-states"):
+            save = PROFILE.saves[key]
+            self.assertEqual(save.create_when, save.path.rpartition("/")[0])
 
     def test_saves_have_history_on_the_hub(self) -> None:
         cfg = odin_config()

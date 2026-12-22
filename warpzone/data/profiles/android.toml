@@ -31,6 +31,15 @@ ignore = [
     "(?d)/roms/*/systeminfo.txt",
     "(?d)/roms/systems.txt",
     "(?d)/roms/.nomedia",
+    # What RetroArch cores write in the system folder, when it is the library's `bios`: Flycast's
+    # memory cards and data (no `(?d)`: a hub-side delete must not take them along) and
+    # mame2003-plus's.
+    "/bios/dc/vmu_save_*.bin",
+    "/bios/dc/dc_nvmem.bin",
+    "/bios/dc/vulkan_pipeline.cache",
+    "/bios/dc/data",
+    "(?d)/bios/mame2003-plus/hiscore.dat",
+    "(?d)/bios/mame2003-plus/artwork",
 ]
 
 # The same hub folders as the Steam Deck. A Switch save belongs to a user profile, so the
@@ -46,6 +55,15 @@ path = "/storage/emulated/0/Android/data/dev.eden.eden_emulator/files/nand/syste
 # only those of its own version.
 [saves.pcsx2-saves]
 path = "{storage}/DATA/ARMSX2/memcards"
+
+# RetroArch's own default folders. It sorts them by core by default and the other consoles do
+# not, so that is turned off by hand (see the Android guide).
+[saves.retroarch-saves]
+path = "/storage/emulated/0/RetroArch/saves"
+create_when = "/storage/emulated/0/RetroArch"
+[saves.retroarch-states]
+path = "/storage/emulated/0/RetroArch/states"
+create_when = "/storage/emulated/0/RetroArch"
 
 # The updater needs systemd: warpzone is updated by hand, with `self_update = false` in the
 # device's table.

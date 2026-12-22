@@ -56,10 +56,16 @@ Restart the console, unlock it and check with `pgrep syncthing` in Termux that i
 | ARMSX2 | Data folder | `<storage>/DATA/ARMSX2` |
 | ARMSX2 | Game folder | `<storage>/library/roms/ps2`, this exact folder |
 | Eden | Folders with games, updates and DLC | `<storage>/library/roms/switch`, `<storage>/library/extras/switch` |
+| RetroArch | Settings, Saving: Sort Saves into Folders by Core Name, and the same for Save States | Off |
+| RetroArch | Settings, Directory: System/BIOS | A folder with your BIOS files, or `<storage>/library/bios` |
 
 ES-DE on Android asks for the ROMs directory only in its first setup. To change it later, quit ES-DE, turn off its **All files access** in Android's settings and open it again: the setup runs once more. Keep the same application data directory, and do not let it create the system directories.
 
 Android gives an emulator access to a game folder only when you choose it in that emulator. If a PS2 game closes with an error when ES-DE starts it, add the game folder above in ARMSX2 itself.
+
+RetroArch writes its settings when it closes: use Quit RetroArch in its main menu, not Android's list of recent apps. Change the two sort options before the first game. They are on by default on Android, and the other consoles keep all the saves in one folder, so with them on RetroArch finds none of the hub's saves and puts its own where the others do not look. `<storage>/library/bios` exists only when the console's whitelist has `!/bios` ([Whitelists](/warpzone/setup/whitelists/)). If RetroArch does not show the card, give it **All files access**.
+
+On an AYN Odin 3 Portal with RetroArch 1.22.2, a SNES game had sound and no picture with the `gl` video driver; `vulkan` (Settings, Drivers, Video) shows it. The same version often hung on a black screen when ES-DE started it, with either driver, and not when the game was started from RetroArch's own menu.
 
 ES-DE starts PS2 games with RetroArch unless told otherwise: with ARMSX2, choose it in ES-DE's main menu, Other settings, Alternative emulators. ES-DE keeps that choice in the system's gamelist, which syncs with the hub, so another console with ES-DE that has no ARMSX2 falls back to its own default.
 
@@ -73,12 +79,13 @@ The media folder holds the artwork of the whole hub, not only of the games in th
 |---|---|---|
 | Eden | Saves and user profiles | Eden on the Steam Deck |
 | ARMSX2 | Memory cards | PCSX2 on the Steam Deck |
+| RetroArch | Saves and save states | RetroArch on every console (Knulli shares only the saves) |
 
 - **Switch user profiles.** A save belongs to a user profile, and all the profiles are in one file, so a second console must take the profiles of the first one. Set up one console, let it sync, and on the next one run `provision device` before you create users or play. When both already have users, copy both folders aside first: only one profile file stays in use, and the saves of the other's users no longer show.
 - **PS2 memory cards.** One card holds the saves of every game, and a conflict replaces the whole card. Close the game and let it sync before playing on another console. PCSX2 names its cards `Mcd001.ps2` and ARMSX2 `mcd001.ps2`: select the same file name, capitals included, in both.
 - **Uninstalling Eden** deletes its folder in `Android/data`. Syncthing then stops that folder with an error and sends no deletion to the hub.
 
-Save states are not synced. RetroArch is not in the profile yet: its folders have not been checked on a device.
+The save states of Eden and ARMSX2 are not synced. A RetroArch save state may not load on a console with another version of the core; a save made in the game does.
 
 ## A new card
 
