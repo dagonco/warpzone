@@ -26,7 +26,7 @@ from warpzone.doctor_core import (
     SettingsDevice,
 )
 from warpzone.model import ModelError
-from warpzone.profiles import ProfileError, available_profiles, load_profile
+from warpzone.profiles import ProfileError, available_profiles, load_profiles
 from warpzone.syncthing import _is_loopback
 
 MIN_PYTHON = (3, 11)
@@ -115,9 +115,7 @@ def load_config_state(path: Path) -> ConfigState:
             cfg = parse_config(data, set(available_profiles()))
             hub_api_url = cfg.hub.api_url
             hub_cert_pinned = cfg.hub.api_cert_sha256 is not None
-            profiles = {
-                name: load_profile(name) for name in {d.profile for d in cfg.devices.values()}
-            }
+            cfg, profiles = load_profiles(cfg)
             for device in cfg.devices.values():
                 specs = model.device_specs(cfg, device.name, profiles[device.profile])
                 for spec in specs:

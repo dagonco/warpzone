@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from warpzone import flatpak, settings_state
+from warpzone import access, flatpak, settings_state
 from warpzone.config import DEFAULT_WAIT_SECONDS, Config
 from warpzone.model import FolderSpec, device_specs
 from warpzone.paths import expand_home
@@ -60,6 +60,7 @@ from warpzone.provision_timers import (
     ensure_play_state_timer,
     ensure_prune_timer,
     ensure_settings_timer,
+    ensure_termux_script,
 )
 from warpzone.provision_updater import UPDATER_SOURCE, ensure_self_update
 from warpzone.report import Reporter
@@ -247,6 +248,27 @@ def _create_target(spec: FolderSpec, dry_run: bool, rep: Reporter) -> bool:
     return True
 
 
+def _reachable(specs: list[FolderSpec], probes: DeviceProbes, rep: Reporter) -> list[FolderSpec]:
+    """The folders this user can read. A save or BIOS folder the system blocks is left out with
+    a warning; any other one is needed, so nothing is changed."""
+    out = []
+    for spec in specs:
+        blocker = probes.blocked_by(spec.path)
+        if blocker is None:
+            out.append(spec)
+        elif spec.skip_if_missing:
+            rep.warn(
+                f"{spec.id}: skipped, {blocker} cannot be read, so {spec.path} cannot sync: "
+                f"{access.advice(blocker)}"
+            )
+        else:
+            raise ProvisionError(
+                f"{spec.id}: {blocker} cannot be read: {access.advice(blocker)}. "
+                "Nothing was changed on this device."
+            )
+    return out
+
+
 RESTART_SYNCTHING = (
     "restart Syncthing for this to take effect (`systemctl --user restart syncthing`, or "
     "quit and reopen SyncThingy)"
@@ -354,6 +376,7 @@ def provision_device(
         )
         for s in device_specs(cfg, name, profile, scope)
     ]
+    specs = _reachable(specs, probes, rep)
     existing = {f["id"]: f for f in local.folders()}
 
     # Folders Syncthing has at a path the profile retired, whose old directory is empty or
@@ -571,7 +594,9 @@ def provision_device(
             probes=probes,
         )
 
-    ensure_prune_timer(
+    in_termux = profile.scheduler == "termux"
+    ensure_background = ensure_termux_script if in_termux else ensure_prune_timer
+    ensure_background(
         name,
         device,
         home,
@@ -597,7 +622,8 @@ def provision_device(
     ensure_options_menu(profile, home, rep, dry_run=local.dry_run)
 
     ensure_self_update(
-        device,
+        # The updater is started by a systemd timer, which Termux does not have.
+        dataclasses.replace(device, self_update=False) if in_termux else device,
         profile,
         home,
         rep,
