@@ -62,7 +62,7 @@ One table per console. The table name is the device's name, used in commands (`w
 | Key | Type | Default | Required | Rules |
 |---|---|---|---|---|
 | `device_id` | string | none | yes | Same format as the hub's. Must be unique across the hub and all devices. `provision device` refuses to run if the local Syncthing is a different device. |
-| `profile` | string | none | yes | Non-empty and the name of a [shipped profile](#device-profiles) (`darkos`, `steamos-emudeck`). |
+| `profile` | string | none | yes | Non-empty and the name of a [shipped profile](#device-profiles) (`android`, `darkos`, `knulli`, `steamos-emudeck`). |
 | `folders` | array of strings | none | yes | Non-empty. Each item must be one of the folder groups below; repeats are dropped. The profile must define where each group lives (see [`[paths]`](#paths)), or every command that loads the config refuses the device. Taking a group out makes the next `provision hub` stop sharing its folders with the device, unless no other device subscribes to a folder (then it is only reported and stays shared). |
 | `addresses` | array of strings | `["dynamic"]` | no | Same rules as the hub's. Where the hub finds this device. |
 | `rescan_seconds` | integer | `300` | no | At least `5` (a boolean is rejected). A whitelist edited on the hub reaches the device within seconds but is only applied on a full scan, so the whitelisted folders (`library`, `songs`) are rescanned this often. |
@@ -72,6 +72,7 @@ One table per console. The table name is the device's name, used in commands (`w
 | `auto_prune` | boolean | `true` | no | Whether `provision device` installs the `warpzone-prune` timer, which runs `prune --apply --unattended` every hour so that what leaves the device's whitelist is deleted by itself. Only for a device that lists `library`. `false` removes the units if they exist. See [Automatic pruning](/warpzone/setup/whitelists/#automatic-pruning). |
 | `auto_hub` | boolean | `false` | no | Whether `provision device` first creates on the hub the folders this device needs and the hub lacks, using the hub's API key from this config. It never creates a whitelisted folder (`library`, `songs`) and never changes a folder the hub already has. See [Hub folders from a console](/warpzone/development/design/autonomous-updates/#hub-folders-from-a-console-auto_hub). |
 | `exclude_systems` | array of strings | `[]` | no | Systems (folder names below `library/roms/`) the device does not run: plain names of lower-case letters, digits, `-` and `_`, no repeats. The default is empty, so the device runs every system the hub holds. The [library UI](/warpzone/development/design/library-ui/#supported-systems) never turns one of them on for the device, and `warpzone check` reports a whitelist that names one. |
+| `storage` | string | the profile's | no | Where the device keeps its data, an absolute path without `..`, such as `/storage/XXXX-XXXX/Emulation` for a card. Only for a profile with a `storage` of its own (`android`). See [Storage of a device](/warpzone/development/design/profiles/#storage-of-a-device). |
 
 Folder groups for `folders`:
 
@@ -202,6 +203,8 @@ A profile describes where things live on one kind of device: its folders, saves,
 |---|---|
 | `steamos-emudeck` | SteamOS with EmuDeck (Steam Deck, Steam Machine). Uses `paths`, `library`, `saves`, `bios`, `settings`, `play_state`, `shadps4`, `cemu`, `switch_content` and `links`. |
 | `darkos` | dArkOS, with ROMs on an exFAT card; checked on an Anbernic RG351MP. Uses `ignore_perms`, `paths`, `es_systems`, `retroarch`, `saves`, `artwork` and `library`. |
+| `knulli` | Knulli, with `/userdata` on exFAT; checked on an Anbernic RG40XX V. Uses `ignore_perms`, `paths`, `es_systems` (with `systems`), `retroarch` (with `format = "batocera-conf"`), `saves`, `save_convert`, `artwork` (format `batocera`) and `library`. |
+| `android` | Android 11 or later, with warpzone and Syncthing in Termux. Uses `storage`, `scheduler`, `ignore_perms`, `paths`, `library`, `saves` and `updater`. |
 
 The file name (without `.toml`) must equal the profile's `name`. Paths use `~`, expanded on the device. A profile fails to load when any table breaks the rules below; the shipped ones are checked by the test suite.
 
@@ -212,6 +215,8 @@ Top-level keys:
 | `name` | string | none (required) | Matches `^[a-z0-9][a-z0-9-]*$` and the file name. |
 | `description` | string | `""` | Free text. |
 | `ignore_perms` | boolean | `false` | The device's folders are on a filesystem without POSIX permissions (exFAT): its Syncthing folders ignore permissions. |
+| `storage` | string | none | Absolute path that replaces `{storage}` in the profile's other strings; a device's own `storage` takes its place. |
+| `scheduler` | string | `"systemd"` | `"systemd"` (user timers) or `"termux"` (one script in `~/.termux/boot` that keeps Syncthing running and prunes). |
 
 ### `[paths]`
 

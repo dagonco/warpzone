@@ -101,15 +101,17 @@ warpzone/
   selfupdate.py      the updater's side in Python: paths, settings file, live copy rule, `self-update` wrapper
   versions.py        order of package versions and release tags (`version_key`, `tag_key`; pure)
   updatetimer.py     the systemd user units that start `updater.sh tick` (pure; quotes with `timers.exec_word`)
+  termux.py          the script that keeps Syncthing running and prunes in Termux, on Android (pure)
   timers.py          the systemd user units of the artwork, play state, prune and settings timers, their names and the `ExecStart=` quoting (pure)
   settings.py        `settings apply`, `capture`, `audit`: loading, prompts, output
-  settings_formats.py  format handlers ini, qt-ini, retroarch-cfg, yaml-flat (pure)
+  settings_formats.py  format handlers ini, qt-ini, retroarch-cfg, yaml-flat, batocera-conf (pure)
   settings_tree.py   format handlers json, toml (pure)
   settings_xml.py    format handler esde-xml: ES-DE's es_settings.xml (pure)
   settings_layers.py layer files: parse, validate, merge, render (pure) and atomic write
   settings_plan.py   apply plan, capture candidates and pre-selection, audit rows (pure)
   settings_state.py  device state: snapshots, backups, log, lock
   safefile.py        safe writes: atomic write, stamps, `guarded_edit`, JSON cache; reads that follow no link
+  access.py          whether the system lets this user reach a folder, and what to do when it does not
   procs.py           process detection from `/proc` (`running`)
   esde.py            ES-DE startup script, `es_settings.xml` check and edit (pure)
   options_menu.py    the bash scripts of the ArkOS Options menu entries (pure)
@@ -188,8 +190,10 @@ warpzone/
   data/updater.sh    the updater (POSIX sh): choose a release, verify it, roll it back
   data/bios.toml     BIOS manifest (names, sizes, hashes, signatures only)
   data/allowed_signers  the keys that sign releases, in the format of `ssh-keygen -Y` (see "Autonomous updates")
+  data/profiles/android.toml
   data/profiles/steamos-emudeck.toml
   data/profiles/darkos.toml
+  data/profiles/knulli.toml
 templates/
   patterns-common.stignore
   patterns-device.example.stignore

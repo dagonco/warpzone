@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added
+
+- The `android` profile, for a phone or handheld with Android 11 or later, with warpzone and Syncthing in Termux and without root. A device with a card sets `storage` in its table; without one, everything goes in the shared storage. It syncs the saves of RetroArch, ARMSX2, PPSSPP, melonDS, Azahar, DuckStation and Eden. See the [Android guide](https://dagonco.github.io/warpzone/guides/android/).
+- `provision device` skips a save folder that the system does not let it read, and says why, instead of stopping halfway or asking to open the emulator.
+- The `knulli` profile, for a handheld running Knulli (checked on an Anbernic RG40XX V): the library in `/userdata/warpzone/library`, the hub's systems moved in EmulationStation's system list (ports and tools stay), RetroArch's BIOS and save folders set through `knulli.conf`, RetroArch saves and Nintendo DS saves (DraStic) synced, and the hub's scrape as covers and logos. Knulli has no systemd and no git: warpzone is installed by hand and runs no timers. See [Knulli (Anbernic RG40XX V)](https://dagonco.github.io/warpzone/guides/knulli/).
+- Profiles take `[retroarch] format = "batocera-conf"`, to set RetroArch's keys as `global.retroarch.<key>` lines of Batocera's settings file, and `[es_systems] systems`, to move only the listed systems to the library. The artwork converter has a `batocera` format that keeps Batocera's `<gametime>`.
+
+### Fixed
+
+- `[es_systems.rename]` also renames a system whose path in the system list does not end with `/`. On an RG351MP whose list writes `segacd`, `coleco` or `pokemonmini` that way, those systems pointed at folders the hub does not have; the next `provision device` points them at `megacd`, `colecovision` and `pokemini`.
+
 ## [0.4.0rc12] - 2026-12-01
 
 ### Changed
