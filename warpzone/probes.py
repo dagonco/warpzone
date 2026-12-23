@@ -9,11 +9,13 @@ development/design/code-and-testing.md.
 
 from __future__ import annotations
 
+import shutil
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from warpzone import access
 from warpzone.runners import (
     FlatpakRunner,
     ImportCheck,
@@ -23,6 +25,7 @@ from warpzone.runners import (
     run_script_check,
     run_systemctl,
     run_user_systemctl,
+    start_detached,
 )
 
 
@@ -42,6 +45,12 @@ class DeviceProbes:
     user_systemctl: SystemctlRunner = run_user_systemctl
     # `sh -n` and the updater's selftest: (exit code, output), cut off after the timeout.
     script_check: Callable[[Sequence[str], float], tuple[int, str]] = run_script_check
+    # The folder that keeps this user from reading a path, or None (`access.blocked_by`).
+    blocked_by: Callable[[str], str | None] = access.blocked_by
+    # Starts a program that outlives this command: whether it started.
+    start: Callable[[Sequence[str]], bool] = start_detached
+    # The path of a command, or None when it is not installed.
+    which: Callable[[str], str | None] = shutil.which
     sleep: Callable[[float], None] = time.sleep
     clock: Callable[[], float] = time.monotonic
 
