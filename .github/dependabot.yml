@@ -1,18 +1,27 @@
 version: 2
+# The schedule is for version updates: a security update comes as soon as there is an alert.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       github-actions:
+        patterns:
+          - "*"
+      github-actions-security:
+        applies-to: security-updates
         patterns:
           - "*"
   - package-ecosystem: npm
     directory: /website
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       website:
+        patterns:
+          - "*"
+      website-security:
+        applies-to: security-updates
         patterns:
           - "*"
