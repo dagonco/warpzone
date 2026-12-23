@@ -6,15 +6,16 @@ A profile describes where things live on one kind of device. Profiles are data
 files shipped in the repo (`warpzone/data/profiles/<name>.toml`), because they are
 the part other people can reuse and improve.
 
-warpzone ships `steamos-emudeck` and `darkos` (see
-[Frontend and RetroArch overrides](#frontend-and-retroarch-overrides)). Those are the only
+warpzone ships `steamos-emudeck`, `darkos`, `knulli` (see
+[Frontend and RetroArch overrides](#frontend-and-retroarch-overrides)) and `android` (see
+[Android](#android)). Those are the only
 profiles: `profiles.available_profiles` lists the files of `warpzone/data/profiles/` and there
 is no user profile folder, so a new profile is a pull request. `warpzone check` prints the
 profiles the configured devices use, and a profile name the config uses that is not shipped is
 refused with the list of the ones that are. Paths use `~` and are expanded on the device.
 
-Besides `name` and `description`, a profile has the top-level flag `ignore_perms` and these
-tables: `[paths]`, `[library]`, `[saves.*]`, `[bios.*]`, `[settings.*]`, `[es_systems]`,
+Besides `name` and `description`, a profile has the top-level keys `ignore_perms`, `storage`
+([Storage of a device](#storage-of-a-device)) and `scheduler` ([Android](#android)), and these tables: `[paths]`, `[library]`, `[saves.*]`, `[bios.*]`, `[settings.*]`, `[es_systems]`,
 `[retroarch]`, `[artwork]`, `[play_state]`, `[shadps4]`, `[cemu]`, `[switch_content.*]`, `[links.*]`,
 `[leftovers.*]`, `[options_menu]` and `[updater]` (`profiles.parse_profile` refuses any other key). The shipped files are the reference; this is
 the shape of the first four, and the others are described where their feature is
@@ -104,6 +105,56 @@ shadPS4 extracts a list only when its folder is missing (`ExtractTrophies` in
 folder syncs, every language included: a console that received a list from the hub uses it as
 it is. Both folders are created by shadPS4 when a game with trophies first starts, so until then
 they are skipped like any save folder that does not exist.
+
+## Storage of a device
+
+Devices of one kind can keep their data in different places: a card's path names the card on
+Android (`/storage/XXXX-XXXX`), and a phone has none. A profile with a top-level `storage` writes
+`{storage}` in its other strings. The key is the place of a device that says nothing; a device's
+own `storage`, in its table, takes its place. `profiles.with_storage` (pure) fills it in before
+the profile is parsed, and `profiles.load_profiles` gives such a device its own copy of the
+profile, so no command handles the placeholder. A `storage` for a profile that declares none is
+refused.
+
+`provision device` never changes the path of a folder Syncthing has. For a new card, remove the
+device's folders from its Syncthing (the files stay), set the new `storage` and run it again.
+
+## Folders Android blocks
+
+`provision device` asks `access.blocked_by` about every folder before it changes anything. The
+answer is the folder itself, or its nearest ancestor that exists, when it cannot be listed. A
+missing folder is not enough: Android 13 shows another app's folder and refuses to list it, and
+Android 16 says that it does not exist, but `Android/data` above it is refused by both. A save or
+BIOS folder that is blocked is skipped with the reason; for any other folder the command stops
+and changes nothing.
+
+## Android
+
+`android` is for any device with Android 11 or later, and runs warpzone and Syncthing in Termux with
+"All files access". That access covers the shared storage and the card, and leaves out the
+other apps' folders in `Android/data`
+([Android's documentation](https://developer.android.com/training/data-storage/manage-all-files)).
+Some handhelds let Termux in there; the profile does not count on it. Every emulator is set by
+hand to keep its data below `{storage}`, or already keeps it in the shared storage.
+
+Android hides the processes of other apps, so `procs.running` would answer that an open emulator
+is closed. The profile has no table that edits a program's files, and a test keeps it so.
+
+`scheduler = "termux"` (the default is `"systemd"`) makes `provision device` write
+`~/.termux/boot/warpzone` instead of the prune's timer, and leave the updater off. The script
+(`termux.render`, pure) starts Syncthing when none runs, every minute, and runs the
+[unattended prune](/warpzone/development/design/prune/#unattended-runs) 15 minutes after its start and
+then hourly. A lock lets one copy run, so `provision device` starts it every time. It starts over
+when its file changes and ends when the file is gone. Its logs, `syncthing.log` and `prune.log`,
+are in `~/.local/state/warpzone`.
+
+Android closes Termux, and Syncthing with it, when a game needs the memory (seen on a phone with
+6 GB as a Switch game started), and opening Termux again does not run the script. So the script asks
+Android for a job that runs it every 15 minutes, the shortest period there is, and survives a
+restart: `termux-job-scheduler`, from the `termux-api` package. With a copy running the job ends at
+the lock. `provision device` warns when the command is missing. A save made before Termux was
+closed reaches the hub when it is back. Android runs the job once in each period, at a time it
+chooses, so that can take up to two periods.
 
 ## Library exclusions and BIOS placements
 
@@ -310,7 +361,11 @@ profile data, not code that tests the profile name.
   and writes nothing. A different existing override is backed up first (to the settings
   state folder, as for `settings apply`); a fresh one has nothing to back up; the write is
   atomic and refused when the file changed in between. A second run changes nothing.
-- **`[retroarch]`** (`cfg`, `process`, `set`). Each file of `cfg` (a device may have two
+  Optional `rename` maps a folder of the list to the hub's name for it; the folder name ends at a
+  `/`, at the end of the element or at white space, so `<path>/roms/segacd</path>` is renamed too.
+  Optional `systems` lists the folders below `prefix` that move; the others keep the device's own
+  folder, for an OS that keeps ports and tools next to the ROMs (`knulli`).
+- **`[retroarch]`** (`cfg`, `process`, `set`, optional `format`). Each file of `cfg` (a device may have two
   RetroArch builds with a config each) gets the keys of `set` with their values, `{library}`
   replaced by the library path: `system_directory` for BIOS files, and
   `savefiles_in_content_dir` and `savestates_in_content_dir` off with
@@ -320,7 +375,13 @@ profile data, not code that tests the profile name.
   while no process in `process` runs, with a backup before each edit. A missing file is
   never created (RetroArch writes it on its first start); a file where a wanted key is
   present twice or malformed is left alone with a warning. Saves already next to the ROMs
-  are not moved.
+  are not moved. `format` is `retroarch-cfg` by default; `batocera-conf` is for an OS that
+  writes `retroarch.cfg` at every launch and copies `global.retroarch.<key>=value` lines of its
+  settings file into it last (Batocera's `batocera.conf`, Knulli's `knulli.conf`). That handler
+  reads the file the way the launcher does (ConfigParser with one unnamed section: a key ends at
+  the first `=` or `:`, spaces around key and value are dropped, `#` and `;` start a comment, an
+  indented line continues the value above, keys after a `[section]` line are out of reach) and
+  appends a missing key as `key=value`, never quoted.
 
 Both overrides run at the end of `provision device`, for a device that subscribes to
 `library`. `--dry-run` prints what would be written.

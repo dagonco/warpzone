@@ -168,7 +168,7 @@ class ProfileTests(unittest.TestCase):
     def test_unknown_and_unsafe_names(self) -> None:
         with self.assertRaises(ProfileError) as ctx:
             load_profile("nope")
-        self.assertIn("available: darkos, steamos-emudeck", str(ctx.exception))
+        self.assertIn("available: android, darkos, knulli, steamos-emudeck", str(ctx.exception))
         with self.assertRaises(ProfileError):
             load_profile("../config")
 

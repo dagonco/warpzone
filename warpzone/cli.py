@@ -33,7 +33,7 @@ from warpzone.errors import (
     WarpzoneError,
 )
 from warpzone.model import ModelError
-from warpzone.profiles import Profile, ProfileError, available_profiles, load_profile
+from warpzone.profiles import Profile, ProfileError, available_profiles, load_profiles
 
 # Everything that talks to the network (provision, prune, doctor, the inbox, the Syncthing
 # client) is imported inside the command that needs it, so `settings apply`, which ES-DE runs
@@ -644,9 +644,7 @@ def _build_parser() -> argparse.ArgumentParser:
 def _load(args: argparse.Namespace) -> tuple[Config, dict[str, Profile]]:
     path = _config_path(args)
     cfg = load_config(path, set(available_profiles()))
-    profiles = {
-        name: load_profile(name) for name in sorted({d.profile for d in cfg.devices.values()})
-    }
+    cfg, profiles = load_profiles(cfg)
     # Surface "subscribed to a folder the profile does not define" at load time.
     for device in cfg.devices.values():
         model.device_specs(cfg, device.name, profiles[device.profile])
@@ -1168,7 +1166,8 @@ def _check(
 ) -> int:
     from warpzone import provision, whitelist_store
 
-    rep.out(f"config ok: {len(cfg.devices)} device(s), profiles: {', '.join(profiles)}")
+    shipped = sorted({p.name for p in profiles.values()})
+    rep.out(f"config ok: {len(cfg.devices)} device(s), profiles: {', '.join(shipped)}")
     excluded, notes = whitelist_store.excluded_system_report(
         cfg, profiles, root=args.root, home=Path.home()
     )
