@@ -113,12 +113,14 @@ SYNCTHING_HINTS: HintTable = {
     "arch": "sudo pacman -S syncthing && systemctl --user enable --now syncthing",
     "steamos": f"flatpak install flathub {SYNCTHINGY_APP} "
     "(the read-only root rules out system packages)",
+    "android": "pkg install syncthing, then run `warpzone provision device` to keep it running",
     "any": "install Syncthing from https://syncthing.net/downloads/ and start it",
 }
 SYNCTHING_START_HINTS: HintTable = {
     "macos": "brew services start syncthing (or open the Syncthing app)",
     "steamos": "start SyncThingy (or `systemctl --user start syncthing` if you use the service)",
     "linux": "systemctl --user enable --now syncthing",
+    "android": "in Termux: ~/.termux/boot/warpzone & (or `syncthing serve --no-browser`)",
     "any": "start Syncthing",
 }
 
@@ -127,6 +129,6 @@ def hint_for(table: HintTable, family: str) -> str:
     """The hint for `family`; a specific Linux family falls back to "linux", then "any"."""
     if family in table:
         return table[family]
-    if family not in ("macos", "other") and "linux" in table:
+    if family not in ("macos", "android", "other") and "linux" in table:
         return table["linux"]
     return table["any"]

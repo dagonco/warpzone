@@ -1,0 +1,75 @@
+name = "android"
+description = "Android 11 or later, phones and handhelds, with warpzone and Syncthing running in Termux"
+
+# Android lets Termux, with "All files access", into the shared storage and the card, and keeps
+# it out of the folders of the other apps (`Android/data`). An app's own folder is therefore
+# never used here: every emulator is told, in its settings, to keep its data below `{storage}`.
+# Some handhelds do let Termux in; the paths are the same there, so a save has one place on
+# every Android device, and uninstalling an emulator does not delete it.
+#
+# This is the shared storage. A device with a card says so in its table:
+# `storage = "/storage/XXXX-XXXX/Emulation"`.
+storage = "/storage/emulated/0/Emulation"
+
+# No POSIX permissions and no symlinks, in the shared storage and on a card.
+ignore_perms = true
+
+# No systemd.
+scheduler = "termux"
+
+# Android hides the processes of the other apps, so warpzone cannot tell whether an emulator or
+# ES-DE is open. No table that edits a program's files belongs in this profile.
+[paths]
+library = "{storage}/library"
+media = "{storage}/ES-DE/downloaded_media"
+esde = "/storage/emulated/0/ES-DE"
+
+# What ES-DE writes in its ROM folder.
+[library]
+ignore = ["(?d)/roms/*/systeminfo.txt", "(?d)/roms/systems.txt", "(?d)/roms/.nomedia"]
+
+# Eden: Save Data Directory and NAND Directory, both `{storage}/DATA/eden/nand`. Changing only the
+# second leaves the saves in `Android/data`. A save belongs to a user profile, so both travel.
+[saves.eden-saves]
+path = "{storage}/DATA/eden/nand/user/save"
+create_when = "{storage}/DATA/eden/nand"
+[saves.eden-profiles]
+path = "{storage}/DATA/eden/nand/system/save/8000000000000010"
+create_when = "{storage}/DATA/eden/nand"
+
+# ARMSX2: data folder = `{storage}/DATA/ARMSX2`. The memory cards are PCSX2's.
+[saves.pcsx2-saves]
+path = "{storage}/DATA/ARMSX2/memcards"
+create_when = "{storage}/DATA/ARMSX2"
+
+# PPSSPP: memory stick folder = `{storage}/DATA/PPSSPP`.
+[saves.ppsspp-saves]
+path = "{storage}/DATA/PPSSPP/PSP/SAVEDATA"
+ignore = ["(?d)/.nomedia"]
+create_when = "{storage}/DATA/PPSSPP"
+
+# melonDS: save files directory = `{storage}/DATA/melonds/saves`. The files are melonDS's own.
+[saves.melonds-saves]
+path = "{storage}/DATA/melonds/saves"
+create_when = "{storage}/DATA/melonds"
+
+# Azahar: user folder = `{storage}/DATA/azahar`. Only the emulated SD card holds saves.
+[saves.azahar-saves]
+path = "{storage}/DATA/azahar/sdmc"
+create_when = "{storage}/DATA/azahar"
+
+# DuckStation: Memory Cards folder = `{storage}/DATA/duckstation/saves`.
+[saves.duckstation-saves]
+path = "{storage}/DATA/duckstation/saves"
+create_when = "{storage}/DATA/duckstation"
+
+# RetroArch's own default folders, already in the shared storage.
+[saves.retroarch-saves]
+path = "/storage/emulated/0/RetroArch/saves"
+create_when = "/storage/emulated/0/RetroArch"
+[saves.retroarch-states]
+path = "/storage/emulated/0/RetroArch/states"
+create_when = "/storage/emulated/0/RetroArch"
+
+[updater]
+install = "manual"

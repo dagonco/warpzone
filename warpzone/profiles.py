@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import re
 import tomllib
 from collections.abc import Callable, Collection, Mapping
@@ -11,12 +12,16 @@ from pathlib import Path
 from typing import Any, TypeGuard
 
 from warpzone import switchcontent
-from warpzone.config import FOLDER_GROUPS
+from warpzone.config import FOLDER_GROUPS, Config
 from warpzone.errors import UsageError
 from warpzone.safefile import TMP_SUFFIX
 from warpzone.saveconvert import FORMATS as SAVE_CONVERT_FORMATS
 from warpzone.shadps4 import kind_of
 
+# What keeps a device's background work running: systemd user timers, or one Termux script.
+SCHEDULERS = ("systemd", "termux")
+# Stands for the device's `storage` in any string of a profile that declares one.
+STORAGE = "{storage}"
 PATH_KEYS = ("library", "songs", "tools", "media", "esde", "settings", "play_state")
 # The handlers of the settings layer (`settings_formats.handler`); keep in step.
 SETTINGS_FORMATS = ("ini", "qt-ini", "retroarch-cfg", "yaml-flat", "json", "toml", "esde-xml")
@@ -366,6 +371,7 @@ class Profile:
     save_convert: dict[str, SaveConvert] = field(default_factory=dict)
     switch_content: dict[str, SwitchContent] = field(default_factory=dict)
     leftovers: dict[str, Leftovers] = field(default_factory=dict)
+    scheduler: str = "systemd"
 
     def converts_saves(self, folders: Collection[str]) -> bool:
         """Whether a device with these folder groups reconciles an emulator's saves."""
@@ -390,6 +396,7 @@ def parse_profile(data: dict[str, Any], source: str) -> Profile:
         "name",
         "description",
         "ignore_perms",
+        "scheduler",
         "paths",
         "saves",
         "library",
@@ -424,6 +431,11 @@ def parse_profile(data: dict[str, Any], source: str) -> Profile:
     if not isinstance(ignore_perms, bool):
         err("`ignore_perms` must be true or false")
         ignore_perms = False
+
+    scheduler = data.get("scheduler", "systemd")
+    if scheduler not in SCHEDULERS:
+        err(f"`scheduler` must be one of {', '.join(SCHEDULERS)}")
+        scheduler = "systemd"
 
     paths: dict[str, str] = {}
     raw_paths = data.get("paths", {})
@@ -525,6 +537,7 @@ def parse_profile(data: dict[str, Any], source: str) -> Profile:
         save_convert,
         switch_content,
         leftovers,
+        scheduler,
     )
 
 
@@ -1427,7 +1440,7 @@ def load_profile_file(path: Path) -> Profile:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as exc:
         raise ProfileError(f"{path}: {exc}") from exc
-    profile = parse_profile(data, str(path))
+    profile = parse_profile(with_storage(data, None, str(path)), str(path))
     if profile.name != path.stem:
         raise ProfileError(f"{path}: `name` ({profile.name!r}) must match the file name")
     return profile
@@ -1438,7 +1451,51 @@ def available_profiles() -> list[str]:
     return sorted(p.name.removesuffix(".toml") for p in root.iterdir() if p.name.endswith(".toml"))
 
 
-def load_profile(name: str) -> Profile:
+def with_storage(data: dict[str, Any], storage: str | None, source: str) -> dict[str, Any]:
+    """The profile's TOML with `{storage}` filled in and its `storage` key taken out (pure).
+
+    `storage` is the device's own; None takes the profile's. See
+    development/design/profiles.md, "Storage of a device"."""
+    default = data.get("storage")
+    if default is None:
+        if storage is not None:
+            raise ProfileError(f"{source}: takes no `storage`: remove it from the device's table")
+        return data
+    if not isinstance(default, str) or not default.startswith("/"):
+        raise ProfileError(f"{source}: `storage` must be an absolute path")
+    root = storage or default
+
+    def fill(value: Any) -> Any:
+        if isinstance(value, str):
+            return value.replace(STORAGE, root)
+        if isinstance(value, list):
+            return [fill(v) for v in value]
+        if isinstance(value, dict):
+            return {k: fill(v) for k, v in value.items()}
+        return value
+
+    return {k: fill(v) for k, v in data.items() if k != "storage"}
+
+
+def load_profiles(cfg: Config) -> tuple[Config, dict[str, Profile]]:
+    """The profiles of the devices, and the config whose devices name them.
+
+    A device with a `storage` of its own gets its own copy, under `<profile>@<device>`, so
+    `profiles[device.profile]` holds that device's real paths everywhere."""
+    profiles: dict[str, Profile] = {}
+    devices = {}
+    for name, device in cfg.devices.items():
+        key = device.profile if device.storage is None else f"{device.profile}@{name}"
+        if key not in profiles:
+            try:
+                profiles[key] = load_profile(device.profile, device.storage)
+            except ProfileError as exc:
+                raise ProfileError(f"devices.{name}: {exc}") from exc
+        devices[name] = dataclasses.replace(device, profile=key)
+    return dataclasses.replace(cfg, devices=devices), dict(sorted(profiles.items()))
+
+
+def load_profile(name: str, storage: str | None = None) -> Profile:
     if not _NAME_RE.match(name):
         raise ProfileError(f"invalid profile name {name!r}")
     resource = resources.files("warpzone") / "data" / "profiles" / f"{name}.toml"
@@ -1449,7 +1506,8 @@ def load_profile(name: str) -> Profile:
         data = tomllib.loads(resource.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as exc:
         raise ProfileError(f"profile {name}: {exc}") from exc
-    profile = parse_profile(data, f"profile {name}")
+    source = f"profile {name}"
+    profile = parse_profile(with_storage(data, storage, source), source)
     if profile.name != name:
         raise ProfileError(f"profile {name}: `name` ({profile.name!r}) must match the file name")
     return profile

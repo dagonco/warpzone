@@ -1,12 +1,13 @@
 """The systemd user timers of the frontend refresh, the play state sync, the prune and the
-ES-DE settings."""
+ES-DE settings; in Termux, the one script that takes their place."""
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
-from warpzone import safefile, timers
+from warpzone import safefile, settings_state, termux, timers
 from warpzone.config import Device
 from warpzone.probes import REAL_PROBES, DeviceProbes
 from warpzone.profiles import Profile
@@ -193,6 +194,61 @@ def ensure_settings_timer(
         probes.user_systemctl,
         "applying ES-DE's settings only while ES-DE is closed",
     )
+
+
+def ensure_termux_script(
+    name: str,
+    device: Device,
+    home: Path,
+    rep: Reporter,
+    *,
+    dry_run: bool,
+    python: str | None = None,
+    config_path: Path | None = None,
+    probes: DeviceProbes = REAL_PROBES,
+    termux_version: str | None = None,
+) -> None:
+    """Install the script that keeps Syncthing running and prunes, and start it.
+
+    It is started on every run: a copy that finds another one running ends at once. See
+    development/design/profiles.md, "Android".
+    """
+    prune: list[str] | None = None
+    if device.prunes_unattended:
+        python = python or sys.executable
+        if probes.import_check(python):
+            prune = termux.prune_command(python, name, script_config(config_path, home))
+        else:
+            rep.warn(
+                f"nothing will prune this device by itself: {python} cannot import warpzone "
+                "from outside the current folder. Install warpzone in a venv and run "
+                f"`provision device {name}` with it"
+            )
+    path = home / termux.SCRIPT
+    text = termux.render(settings_state.state_dir(home=home).parent, prune)
+    changed = not path.is_file() or path.read_bytes() != text.encode()
+    does = "keeps Syncthing running" + (", prunes every hour" if prune else "")
+    if dry_run:
+        rep.out(f"termux script: dry-run: would {'write' if changed else 'start'} {path} ({does})")
+        return
+    if changed:
+        safefile.write_script(path, text)
+    if not probes.start([str(path)]):
+        rep.warn(f"{path} could not be started: restart the device")
+        return
+    rep.out(f"termux script: {path} {'written and started' if changed else 'unchanged'} ({does})")
+    if probes.which(termux.JOB_COMMAND) is None:
+        rep.warn(
+            "Android closes Termux when a game needs its memory, and nothing would start it "
+            f"again: run `pkg install termux-api` and `provision device {name}`"
+        )
+    version = os.environ.get("TERMUX_VERSION", "") if termux_version is None else termux_version
+    if not version.startswith("googleplay"):
+        rep.out(
+            "termux script: this build of Termux runs it when the device starts only with the "
+            "Termux:Boot app installed and opened once, and after Android closes Termux only "
+            "with the Termux:API app"
+        )
 
 
 def _remove_timer(
