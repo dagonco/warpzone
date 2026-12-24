@@ -24,9 +24,21 @@ library = "{storage}/library"
 media = "{storage}/ES-DE/downloaded_media"
 esde = "/storage/emulated/0/ES-DE"
 
-# What ES-DE writes in its ROM folder.
+# What ES-DE writes in its ROM folder, and RetroArch's cores in the system folder when that is the
+# library's `bios`: the shared memory cards, flash and data of Flycast (no `(?d)`: a hub-side
+# delete must not take them along) and two of mame2003-plus.
 [library]
-ignore = ["(?d)/roms/*/systeminfo.txt", "(?d)/roms/systems.txt", "(?d)/roms/.nomedia"]
+ignore = [
+    "(?d)/roms/*/systeminfo.txt",
+    "(?d)/roms/systems.txt",
+    "(?d)/roms/.nomedia",
+    "/bios/dc/vmu_save_*.bin",
+    "/bios/dc/dc_nvmem.bin",
+    "/bios/dc/vulkan_pipeline.cache",
+    "/bios/dc/data",
+    "(?d)/bios/mame2003-plus/hiscore.dat",
+    "(?d)/bios/mame2003-plus/artwork",
+]
 
 # Eden: Save Data Directory and NAND Directory, both `{storage}/DATA/eden/nand`. Changing only the
 # second leaves the saves in `Android/data`. A save belongs to a user profile, so both travel.

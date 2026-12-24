@@ -83,6 +83,11 @@ class ProfileTests(unittest.TestCase):
             p.settings or p.es_systems or p.retroarch or p.artwork or p.switch_content or p.links
         )
 
+    def test_what_cores_write_next_to_the_bios_is_ignored_as_on_the_steam_devices(self) -> None:
+        written = {p for p in load_profile("android").library_ignore if "/bios/" in p}
+        self.assertIn("/bios/dc/vmu_save_*.bin", written)
+        self.assertLessEqual(written, set(load_profile("steamos-emudeck").library_ignore))
+
     def test_the_hub_folders_are_the_ones_of_the_steam_devices(self) -> None:
         deck, phone = load_profile("steamos-emudeck").saves, load_profile("android").saves
         self.assertEqual(set(phone) - set(deck), set())
