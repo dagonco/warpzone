@@ -174,6 +174,7 @@ warpzone/
   access_jwt.py      Cloudflare Access tokens: strict JWT parsing, RS256 check with the standard library, claims (pure)
   access_keys.py     Access's signing keys: the fetch, the cache and the gate `serve` asks about a token
   localst.py         find and parse the local Syncthing config.xml
+  data/termux.sh     the installer for Termux, on Android
   data/ui/index.html the library UI page (static, no build step)
   data/ui/kit.js     its DOM builder, pixel icons, system names, codes and colours, title parsing
   data/ui/api.js     its API client: requests, error messages, title key port

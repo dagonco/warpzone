@@ -39,6 +39,10 @@ Reading the result (exit codes in [commands.md](../../../website/src/content/doc
 
 To preview a re-run once the install has made the venv: `~/.local/share/warpzone/venv/bin/warpzone provision device <device> --dry-run` (it prints the REST calls it would make and sends none).
 
+### Android
+
+In Termux, run `termux.sh` instead of `updater.sh install`; it prints the device's table on its first run and installs on the second. Follow the [Android guide](../../../website/src/content/docs/guides/android.md).
+
 ## Verify
 
 ```bash
