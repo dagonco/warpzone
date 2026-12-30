@@ -411,6 +411,9 @@ blawar/titledb and filed under the library's existing conventions. The code is i
   <keys> <file>` reads it: the output is parsed for the `Cnmt` blocks (`titleId`, and
   `version` and `titleType`, both in hex). `nsz` also prints key material in its report, so
   its output is never shown: lines mentioning a key are dropped from anything quoted.
+  The one thing taken from them is the name of a master key that `nsz` reports missing from
+  the keys file (`master_key_16`), which the review reason gives instead of the error `nsz`
+  ends with.
   A file with several CNMTs goes to review; a CNMT `titleType` that disagrees with the
   TitleID is a review; the file wins over a different `[TitleID][vN]` in its name (noted).
   Without `nsz` or the keys file, an `.nsp` takes `[TitleID][vN]` from its name and says

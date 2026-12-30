@@ -285,6 +285,14 @@ def scrub(text: str) -> str:
     return "\n".join(line for line in text.splitlines() if "key" not in line.lower())
 
 
+_MISSING_MASTER_KEY = re.compile(r"\b(master_key_[0-9a-f]{2}) missing from ")
+
+
+def missing_master_keys(text: str) -> list[str]:
+    """The names (never values) of the master keys `nsz` says the keys file does not have."""
+    return sorted(set(_MISSING_MASTER_KEY.findall(text)))
+
+
 def _pfs0_members(head: bytes, file_size: int) -> list[tuple[str, int, int]]:
     """(name, offset in the file, size) of every member of a PFS0 container whose first
     bytes are `head`. Raises SwitchError when the header does not describe a file of
@@ -557,9 +565,17 @@ def read_cnmt(env: SwitchEnv, path: Path) -> list[Cnmt]:
     code, text = run_nsz(
         [env.nsz, "-i", "--depth", "3", "--keys", str(env.keys), str(path)], env.timeout
     )
+    records = parse_nsz_info(text)
+    missing = missing_master_keys(text)
+    if missing and (code != 0 or (not records and path.suffix.lower() == ".nsz")):
+        raise SwitchError(
+            f"nsz could not read {path.name}: {', '.join(missing)} "
+            f"{'is' if len(missing) == 1 else 'are'} missing from the keys file "
+            "([inbox] switch_keys); it needs the keys of a newer console firmware"
+        )
     if code != 0:
         raise SwitchError(f"nsz could not read {path.name} ({_tail(text)})")
-    return parse_nsz_info(text)
+    return records
 
 
 def check_pfs0_file(path: Path) -> list[str]:

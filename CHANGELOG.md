@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 ### Fixed
 
 - `[es_systems.rename]` also renames a system whose path in the system list does not end with `/`. On an RG351MP whose list writes `segacd`, `coleco` or `pokemonmini` that way, those systems pointed at folders the hub does not have; the next `provision device` points them at `megacd`, `colecovision` and `pokemini`.
+- When `prod.keys` is too old for a Switch file, the review reason of `warpzone inbox` names the missing key (`master_key_16 is missing from the keys file`) instead of `IndexError: list index out of range`.
 
 ## [0.4.0rc12] - 2026-12-01
 

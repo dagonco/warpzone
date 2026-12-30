@@ -142,6 +142,14 @@ if "-i" in args:
     if fail == "info":
         print("Error reading key " + keys_text, file=sys.stderr)
         sys.exit(1)
+    if fail == "missing key":
+        warning = "master_key_16 missing from " + opt("--keys") + "! This will lead to"
+        print(warning + "\n" + warning)
+        if path.endswith(".nsz"):
+            sys.exit(0)  # no program NCA to trip over: nsz only leaves the CNMT out
+        print("\tkey Block = b'" + keys_text + "'")
+        print("IndexError: list index out of range", file=sys.stderr)
+        sys.exit(1)
     print("NSZ stub")
     print("\tkey Block = b'" + keys_text + "'")
     for name, blob in members(load(path)).items():

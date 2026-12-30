@@ -225,6 +225,14 @@ class PureTests(unittest.TestCase):
     def test_scrub_drops_lines_that_mention_keys(self) -> None:
         self.assertEqual(sw.scrub("a\n\tkey Block = b'x'\nb\nMaster Keys loaded"), "a\nb")
 
+    def test_missing_master_keys_are_named_once_and_in_order(self) -> None:
+        text = "\n".join(
+            f"master_key_{n} missing from /k/prod.keys! This will lead to corrupted output."
+            for n in ("17", "16", "17")
+        )
+        self.assertEqual(sw.missing_master_keys(text), ["master_key_16", "master_key_17"])
+        self.assertEqual(sw.missing_master_keys(KEYS_TEXT), [])
+
     def test_pfs0_header(self) -> None:
         data = make_nsp(MK8)
         self.assertEqual(sw.parse_pfs0(data, len(data)), ["stub.cnmt", "data.nca"])
@@ -695,6 +703,22 @@ class IdentifyingTests(SwitchBase):
         self.drop(f"x [{MK8}][v0].nsp", make_nsp(MK8))
         self.assertEqual(self.go(), 1, self.out)
         self.assertIn("nsz could not read", self.reason(f"x [{MK8}][v0].nsp"))
+
+    def test_a_missing_master_key_is_named_in_the_review(self) -> None:
+        os.environ["STUB_NSZ_FAIL"] = "missing key"
+        self.drop("a.nsp", make_nsp(MK8))
+        self.drop("b.nsz", make_nsz(make_nsp(MK8_UPD, 196608)))
+        self.assertEqual(self.go(), 2, self.out)
+        for name in ("a.nsp", "b.nsz"):
+            with self.subTest(name):
+                reason = self.reason(name)
+                self.assertIn(
+                    f"nsz could not read {name}: master_key_16 is missing from the keys file "
+                    "([inbox] switch_keys)",
+                    reason,
+                )
+                self.assertNotIn("IndexError", reason)
+                self.assertNotIn(KEYS_SECRET, reason + self.out)
 
     def test_a_hung_nsz_is_killed_and_only_its_item_goes_to_review(self) -> None:
         self.nsz = make_stub(self.tmp / "hung", "nsz", "import time\ntime.sleep(60)\n")
