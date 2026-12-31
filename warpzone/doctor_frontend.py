@@ -17,7 +17,9 @@ from warpzone import (
     artwork,
     cemu,
     esde,
+    esde_systems,
     frontend,
+    inbox_fbneo_md,
     saveconvert_device,
     settings_state,
     shadps4,
@@ -38,7 +40,7 @@ from warpzone.doctor_core import (
 )
 from warpzone.doctor_probes import Probes
 from warpzone.paths import expand_home
-from warpzone.profiles import ShadPS4Dirs, ShadPS4Launch
+from warpzone.profiles import EsdeSystems, ShadPS4Dirs, ShadPS4Launch
 
 
 def judge_systems_override(
@@ -322,6 +324,34 @@ def judge_cemu_paths(
     return WARN, f"{path}: {'; '.join(parts)}", again
 
 
+def judge_esde_emulators(
+    *, device: str, path: str, text: str | None, rule: EsdeSystems, outdated: Sequence[str] = ()
+) -> tuple[str, str, str]:
+    """Verdict on the emulators added to ES-DE's custom system list (None: no such file).
+
+    `outdated` are the games on this device that its FinalBurn Neo core does not know."""
+    again = f"run `warpzone provision device {device}` with ES-DE closed"
+    if text is None:
+        return WARN, f"no custom system list for ES-DE ({path})", f"install ES-DE, then {again}"
+    try:
+        gaps = [
+            f"{e.label} for {system}"
+            for system, e in rule.add.items()
+            if not esde_systems.has_command(text, system, e.label)
+        ]
+    except esde_systems.EsdeSystemsError as exc:
+        return WARN, f"{path}: {exc}", "fix the file by hand, or reset ES-DE in EmuDeck"
+    if gaps:
+        return WARN, f"{path} lacks {', '.join(gaps)}", again
+    if outdated:
+        return (
+            WARN,
+            f"the FinalBurn Neo core is missing or too old for {', '.join(outdated)}",
+            "update it in RetroArch: Online Updater > Update Installed Cores",
+        )
+    return OK, f"{path} has {', '.join(f'{e.label} for {s}' for s, e in rule.add.items())}", ""
+
+
 def judge_switch_content(
     *,
     device: str,
@@ -566,6 +596,23 @@ def check_frontend(ctx: Context) -> list[Result]:
             held=_cemu_held(p, text, default_mlc, mlc),
         )
         results.append(Result("Cemu paths", G_FRONTEND, *verdict))
+    if (added := profile.esde_systems) is not None:
+        listing = Path(expand_home(added.file, p.home))
+        core = Path(expand_home(added.fbneo_core, p.home))
+        outdated = [
+            s.title
+            for s in inbox_fbneo_md.SETS
+            if p.is_file(Path(library, "roms", inbox_fbneo_md.SYSTEM, s.file_name))
+            and not p.contains(core, s.roms[-1].name.encode())
+        ]
+        verdict = judge_esde_emulators(
+            device=device.name,
+            path=str(listing),
+            text=p.read_text(listing) if p.is_file(listing) else None,
+            rule=added,
+            outdated=outdated,
+        )
+        results.append(Result("ES-DE emulators", G_FRONTEND, *verdict))
     for emulator, entry in profile.switch_content.items():
         config = Path(expand_home(entry.config, p.home))
         verdict = judge_switch_content(

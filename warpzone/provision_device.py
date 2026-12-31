@@ -23,6 +23,7 @@ from warpzone.provision_artwork import (
 )
 from warpzone.provision_emulators import (
     ensure_cemu_paths,
+    ensure_esde_emulators,
     ensure_retroarch_pins,
     ensure_shadps4_dirs,
     ensure_shadps4_launch,
@@ -511,6 +512,7 @@ def provision_device(
             ensure_shadps4_dirs,
             ensure_shadps4_launch,
             ensure_cemu_paths,
+            ensure_esde_emulators,
             ensure_switch_content,
             ensure_title_links,
         ):

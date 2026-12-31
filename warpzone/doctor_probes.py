@@ -7,6 +7,7 @@ family that picks an install hint. See development/design/doctor.md ("Where inbo
 
 from __future__ import annotations
 
+import mmap
 import os
 import platform as platform_mod
 import shutil
@@ -137,6 +138,15 @@ def _read_text(path: Path) -> str:
         return ""
 
 
+def _contains(path: Path, needle: bytes) -> bool:
+    """Whether a file holds `needle`; False when it cannot be read."""
+    try:
+        with path.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            return data.find(needle) >= 0
+    except (OSError, ValueError):  # ValueError: an empty file
+        return False
+
+
 def _list_tree(path: Path) -> list[str]:
     """Every file under `path`, relative and with `/`; Syncthing's own folders are skipped."""
     found: list[str] = []
@@ -212,6 +222,7 @@ class Probes:
     read_link: Callable[[Path], str | None] = _read_link
     read_text: Callable[[Path], str] = _read_text
     list_tree: Callable[[Path], list[str]] = _list_tree
+    contains: Callable[[Path, bytes], bool] = _contains
     disk_free: Callable[[Path], tuple[int, int]] = _disk_free
     in_container: Callable[[], bool] = _in_container
     memory_limit: Callable[[], int | None] = _memory_limit

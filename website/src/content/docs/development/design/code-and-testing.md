@@ -92,6 +92,7 @@ warpzone/
   inbox_vita.py      PS Vita game dumps: identify by param.sfo, place the folder and the .psvita file
   inbox_vita_pkg.py  PS Vita .pkg: header and zRIF checks, install with Vita3K in a work folder, judge the result
   shadps4.py         shadPS4's install directories and launch script edits (pure)
+  esde_systems.py    an emulator added to a system of ES-DE's custom system list (pure)
   cemu.py            Cemu's MLC path and game paths in its settings.xml (pure)
   switchcontent.py   Eden's and Ryujinx's lists of update and DLC folders (qt-config.ini, Config.json; pure)
   titlelinks.py      symlinks from the library's game folders into an emulator's own (pure plan)

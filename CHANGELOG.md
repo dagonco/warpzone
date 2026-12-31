@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - The `knulli` profile, for a handheld running Knulli (checked on an Anbernic RG40XX V): the library in `/userdata/warpzone/library`, the hub's systems moved in EmulationStation's system list (ports and tools stay), RetroArch's BIOS and save folders set through `knulli.conf`, RetroArch saves and Nintendo DS saves (DraStic) synced, and the hub's scrape as covers and logos. Knulli has no systemd and no git: warpzone is installed by hand and runs no timers. See [Knulli (Anbernic RG40XX V)](https://dagonco.github.io/warpzone/guides/knulli/).
 - Profiles take `[retroarch] format = "batocera-conf"`, to set RetroArch's keys as `global.retroarch.<key>` lines of Batocera's settings file, and `[es_systems] systems`, to move only the listed systems to the library. The artwork converter has a `batocera` format that keeps Batocera's `<gametime>`.
 - `warpzone inbox` files Paprium (Mega Drive): the rom and `little_man_firmware.bin` go together in `roms/genesis/paprium.zip`, and FinalBurn Neo, the only core that emulates its chip, is set as its emulator in the hub's gamelist. See [Paprium](https://dagonco.github.io/warpzone/setup/inbox/#paprium).
+- On a device with EmuDeck, `provision device` adds FinalBurn Neo to the emulators ES-DE offers for `genesis`, with ES-DE closed and a backup of its custom system list. `doctor` says when it is missing, or when the core is too old for Paprium.
 
 ### Fixed
 

@@ -15,6 +15,7 @@ from pathlib import Path
 from warpzone import (
     cemu,
     esde,
+    esde_systems,
     frontend,
     procs,
     safefile,
@@ -431,6 +432,73 @@ def ensure_cemu_paths(
         rep.warn(f"{path} changed while it was being edited, so it was left alone: {again}")
         return
     rep.out(f"cemu: set {shown} in {path} (old file backed up)")
+
+
+def ensure_esde_emulators(
+    name: str,
+    profile: Profile,
+    home: Path,
+    rep: Reporter,
+    *,
+    dry_run: bool,
+    probes: DeviceProbes = REAL_PROBES,
+    state_root: Path,
+) -> None:
+    """Add the profile's emulators to ES-DE's custom system list.
+
+    Only an existing file is edited, only while ES-DE is closed, with a backup first; a second
+    run changes nothing. See development/design/profiles.md, "ES-DE emulators".
+    """
+    rule = profile.esde_systems
+    if rule is None:
+        return
+    path = Path(expand_home(rule.file, home))
+    again = f"run `warpzone provision device {name}` again"
+    try:
+        before = safefile.stamp(path)
+        text = path.read_bytes().decode("utf-8")
+    except FileNotFoundError:
+        rep.warn(
+            f"no custom system list for ES-DE ({path}), so no emulator was added to it: "
+            f"install ES-DE with EmuDeck, then {again}"
+        )
+        return
+    except (OSError, UnicodeDecodeError) as exc:
+        rep.warn(f"cannot read {path} ({exc}), so it was left alone")
+        return
+    new = text
+    added: list[str] = []
+    try:
+        for system, emulator in rule.add.items():
+            edited = esde_systems.add_command(new, system, emulator.label, emulator.definition)
+            if edited != new:
+                added.append(f"{emulator.label} for {system}")
+            new = edited
+    except esde_systems.EsdeSystemsError as exc:
+        rep.warn(f"{path} was left alone: {exc}")
+        return
+    if not added:
+        rep.out(f"es-de: {path} already has the added emulators")
+        return
+    shown, what = ", ".join(added), "ES-DE's system list"
+    if busy(rule.process, "ES-DE", what, again, rep, probes):
+        return
+    if dry_run:
+        rep.out(f"es-de: dry-run: would add {shown} to {path}")
+        return
+    outcome = safefile.guarded_edit(
+        path,
+        new.encode("utf-8"),
+        expect=before,
+        busy=lambda: busy(rule.process, "ES-DE", what, again, rep, probes),
+        backup=partial(settings_state.backup, path, "es-de", path.name, root=state_root),
+    )
+    if outcome is safefile.Edit.BUSY:
+        return
+    if outcome is safefile.Edit.CHANGED:
+        rep.warn(f"{path} changed while it was being edited, so it was left alone: {again}")
+        return
+    rep.out(f"es-de: added {shown} to {path} (old file backed up)")
 
 
 def _content_apply(emulator: str, text: str, folder: str) -> bytes:

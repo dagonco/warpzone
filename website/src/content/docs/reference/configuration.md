@@ -201,7 +201,7 @@ A profile describes where things live on one kind of device: its folders, saves,
 
 | Profile | For |
 |---|---|
-| `steamos-emudeck` | SteamOS with EmuDeck (Steam Deck, Steam Machine). Uses `paths`, `library`, `saves`, `bios`, `settings`, `play_state`, `shadps4`, `cemu`, `switch_content` and `links`. |
+| `steamos-emudeck` | SteamOS with EmuDeck (Steam Deck, Steam Machine). Uses `paths`, `library`, `saves`, `bios`, `settings`, `play_state`, `shadps4`, `cemu`, `esde_systems`, `switch_content` and `links`. |
 | `darkos` | dArkOS, with ROMs on an exFAT card; checked on an Anbernic RG351MP. Uses `ignore_perms`, `paths`, `es_systems`, `retroarch`, `saves`, `artwork` and `library`. |
 | `knulli` | Knulli, with `/userdata` on exFAT; checked on an Anbernic RG40XX V. Uses `ignore_perms`, `paths`, `es_systems` (with `systems`), `retroarch` (with `format = "batocera-conf"`), `saves`, `save_convert`, `artwork` (format `batocera`) and `library`. |
 | `android` | Android 11 or later, with warpzone and Syncthing in Termux. Uses `storage`, `scheduler`, `ignore_perms`, `paths`, `library`, `saves` and `updater`. |
@@ -357,6 +357,17 @@ Sets Cemu's MLC path and adds a game path in its `settings.xml`.
 | `game_path` | string | none (required) | Added to `GamePaths` (as `mlc`); existing entries are kept. |
 
 `{library}` is the only placeholder, needs `paths.library`, and is allowed only in `mlc` and `game_path`. A leading `~/` is expanded, so `settings.xml` gets absolute paths.
+
+### `[esde_systems]`
+
+Adds emulators to systems of ES-DE's custom system list.
+
+| Key | Type | Default | Rules |
+|---|---|---|---|
+| `file` | string | none (required) | The custom `es_systems.xml`, an absolute path or one starting with `~/`; edited only if it exists. |
+| `process` | array of strings | none (required) | ES-DE's process names; the file is edited only while none runs. |
+| `fbneo_core` | string | none (required) | The FinalBurn Neo core (absolute or `~/`), which `doctor` checks. |
+| `add.<system>` | table | none (required) | `label`, the emulator's name in ES-DE, and `definition`, a whole `<system>` element named `<system>` with a `<command>` of that label. |
 
 ### `[switch_content.<emulator>]`
 
