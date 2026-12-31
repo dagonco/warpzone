@@ -236,7 +236,7 @@ warpzone inbox --apply
 
 Paprium (Mega Drive) has a chip in its cartridge that only FinalBurn Neo emulates. Drop the rom and `little_man_firmware.bin` together, in one zip or folder, in `inbox/`. They are filed as `library/roms/genesis/paprium.zip`; keep that name, FinalBurn Neo looks for it. The report says what is missing when the firmware is not there.
 
-`--apply` also sets FinalBurn Neo as the emulator of that game in the hub's ES-DE gamelist ([gamelist edits](#gamelist-edits)). The first time you play, choose the language and then restart the game from RetroArch's quick menu; without the restart a small hidden game starts instead.
+`--apply` also sets FinalBurn Neo as the emulator of that game in the hub's ES-DE gamelist ([gamelist edits](#gamelist-edits)). ES-DE does not offer that emulator for the Mega Drive: on a Steam Deck or Steam Machine, `warpzone provision device <name>` adds it (with ES-DE closed). The first time you play, choose the language and then restart the game from RetroArch's quick menu; without the restart a small hidden game starts instead.
 
 ## Switch games
 

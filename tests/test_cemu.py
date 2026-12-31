@@ -204,6 +204,16 @@ class Device(ShadDevice):
         self.default = self.home / ".local/share/Cemu/mlc01"
         self.profile = dataclasses.replace(self.profile, shadps4=None)
 
+    def write_syncthing_config(self) -> None:
+        """What `doctor` reads to tell that this machine is the device."""
+        syncthing = self.home / ".config/syncthing"
+        syncthing.mkdir(parents=True)
+        (syncthing / "config.xml").write_text(
+            f'<configuration><folder id="wz-library" path="{self.home}/Emulation/">'
+            f'<device id="{HUB_ID}"/></folder><device id="{DECK_ID}" name="x"/>'
+            "<gui><address>127.0.0.1:8384</address><apikey>k</apikey></gui></configuration>"
+        )
+
     @staticmethod
     def mine(rep) -> list[str]:
         return [w for w in rep.warnings if "Cemu" in w]
@@ -377,13 +387,7 @@ folders = ["library", "saves"]
 
     def setUp(self) -> None:
         super().setUp()
-        syncthing = self.home / ".config/syncthing"
-        syncthing.mkdir(parents=True)
-        (syncthing / "config.xml").write_text(
-            f'<configuration><folder id="wz-library" path="{self.home}/Emulation/">'
-            f'<device id="{HUB_ID}"/></folder><device id="{DECK_ID}" name="x"/>'
-            "<gui><address>127.0.0.1:8384</address><apikey>k</apikey></gui></configuration>"
-        )
+        self.write_syncthing_config()
 
     def check(self):
         ctx = context(Path(self._tmp.name), self.CONFIG, system="Linux")

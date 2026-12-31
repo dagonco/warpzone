@@ -11,7 +11,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, TypeGuard
 
-from warpzone import switchcontent
+from warpzone import esde_systems, switchcontent
 from warpzone.config import FOLDER_GROUPS, Config
 from warpzone.errors import UsageError
 from warpzone.safefile import TMP_SUFFIX
@@ -344,6 +344,30 @@ class SaveConvert:
 
 
 @dataclass(frozen=True)
+class EsdeEmulator:
+    """An emulator ES-DE does not offer for `system`: its label and the `<system>` element, with
+    that command, used when the custom list does not have the system yet."""
+
+    label: str
+    definition: str
+
+
+@dataclass(frozen=True)
+class EsdeSystems:
+    """Emulators `provision device` adds to ES-DE's custom system list, `file`, by system.
+
+    `process` names ES-DE: the file is edited only while none of them runs. `fbneo_core` is the
+    FinalBurn Neo core, which `doctor` checks for the games only a recent one runs. See
+    development/design/profiles.md, "ES-DE emulators".
+    """
+
+    file: str
+    process: tuple[str, ...]
+    fbneo_core: str
+    add: dict[str, EsdeEmulator]
+
+
+@dataclass(frozen=True)
 class Profile:
     name: str
     description: str
@@ -372,6 +396,7 @@ class Profile:
     switch_content: dict[str, SwitchContent] = field(default_factory=dict)
     leftovers: dict[str, Leftovers] = field(default_factory=dict)
     scheduler: str = "systemd"
+    esde_systems: EsdeSystems | None = None
 
     def converts_saves(self, folders: Collection[str]) -> bool:
         """Whether a device with these folder groups reconciles an emulator's saves."""
@@ -403,6 +428,7 @@ def parse_profile(data: dict[str, Any], source: str) -> Profile:
         "bios",
         "settings",
         "es_systems",
+        "esde_systems",
         "retroarch",
         "artwork",
         "play_state",
@@ -507,6 +533,7 @@ def parse_profile(data: dict[str, Any], source: str) -> Profile:
     play_state = _parse_play_state(data.get("play_state"), paths, artwork, err)
     shadps4 = _parse_shadps4(data.get("shadps4"), "library" in paths, err)
     cemu = _parse_cemu(data.get("cemu"), "library" in paths, err)
+    esde_systems_ = _parse_esde_systems(data.get("esde_systems"), err)
     switch_content = _parse_switch_content(data.get("switch_content"), "library" in paths, err)
     links = _parse_links(data.get("links"), "library" in paths, err)
     leftovers = _parse_leftovers(data.get("leftovers"), err)
@@ -538,6 +565,7 @@ def parse_profile(data: dict[str, Any], source: str) -> Profile:
         switch_content,
         leftovers,
         scheduler,
+        esde_systems=esde_systems_,
     )
 
 
@@ -926,6 +954,49 @@ def _parse_shadps4_launch(raw: Any, err: Callable[[str], None]) -> ShadPS4Launch
 
 
 _CEMU_PATHS = ("settings", "mlc", "default_mlc", "game_path")
+
+
+def _parse_esde_systems(raw: Any, err: Callable[[str], None]) -> EsdeSystems | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        err("`esde_systems` must be a table")
+        return None
+    extras = sorted(set(raw) - {"file", "process", "fbneo_core", "add"})
+    for extra in extras:
+        err(f"esde_systems.{extra}: unknown key")
+    problems = len(extras)
+    if not _names(raw.get("process")):
+        err("esde_systems.process: required, a non-empty list of non-empty strings")
+        problems += 1
+    for key in ("file", "fbneo_core"):
+        value = raw.get(key)
+        if not isinstance(value, str) or not value.startswith(("/", "~/")):
+            err(f"esde_systems.{key}: required, an absolute path or one starting with ~/")
+            problems += 1
+    tables = raw.get("add")
+    if not isinstance(tables, dict) or not tables:
+        err("esde_systems.add: required, one table per system")
+        return None
+    add: dict[str, EsdeEmulator] = {}
+    for system, entry in tables.items():
+        where = f"esde_systems.add.{system}"
+        if (
+            not isinstance(entry, dict)
+            or set(entry) != {"label", "definition"}
+            or not all(isinstance(v, str) and v for v in entry.values())
+        ):
+            err(f"{where}: needs `label` and `definition`, both non-empty strings")
+            problems += 1
+            continue
+        problem = esde_systems.definition_problem(entry["definition"], system, entry["label"])
+        if problem:
+            err(f"{where}.definition: {problem}")
+            problems += 1
+        add[system] = EsdeEmulator(entry["label"], entry["definition"])
+    if problems:
+        return None
+    return EsdeSystems(raw["file"], tuple(raw["process"]), raw["fbneo_core"], add)
 
 
 def _parse_cemu(raw: Any, has_library: bool, err: Callable[[str], None]) -> CemuPaths | None:

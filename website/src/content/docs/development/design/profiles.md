@@ -16,11 +16,11 @@ refused with the list of the ones that are. Paths use `~` and are expanded on th
 
 Besides `name` and `description`, a profile has the top-level keys `ignore_perms`, `storage`
 ([Storage of a device](#storage-of-a-device)) and `scheduler` ([Android](#android)), and these tables: `[paths]`, `[library]`, `[saves.*]`, `[bios.*]`, `[settings.*]`, `[es_systems]`,
-`[retroarch]`, `[artwork]`, `[play_state]`, `[shadps4]`, `[cemu]`, `[switch_content.*]`, `[links.*]`,
+`[retroarch]`, `[artwork]`, `[play_state]`, `[shadps4]`, `[cemu]`, `[esde_systems]`, `[switch_content.*]`, `[links.*]`,
 `[leftovers.*]`, `[options_menu]` and `[updater]` (`profiles.parse_profile` refuses any other key). The shipped files are the reference; this is
 the shape of the first four, and the others are described where their feature is
 ([Frontend and RetroArch overrides](#frontend-and-retroarch-overrides),
-[shadPS4 install directories](#shadps4-install-directories), [Cemu paths](#cemu-paths), [Switch update and DLC folders](#switch-update-and-dlc-folders), [Emulator data of deleted games](#emulator-data-of-deleted-games), [Options menu](#options-menu), [Title links](/warpzone/development/design/title-links/),
+[shadPS4 install directories](#shadps4-install-directories), [Cemu paths](#cemu-paths), [ES-DE emulators](#es-de-emulators), [Switch update and DLC folders](#switch-update-and-dlc-folders), [Emulator data of deleted games](#emulator-data-of-deleted-games), [Options menu](#options-menu), [Title links](/warpzone/development/design/title-links/),
 [Frontend artwork](/warpzone/development/design/frontend-artwork/), [Play state](/warpzone/development/design/play-state/) and, for `[settings.*]`,
 [Emulator settings](/warpzone/development/design/emulator-settings/#profile-entries)):
 
@@ -512,6 +512,29 @@ to `library`, after the shadPS4 steps. The profile `steamos-emudeck` declares
   `mlc`'s `usr/save` first, since `provision` alone would keep `mlc_path`.
 - **Why not the settings layer.** It has no XML format, and both values follow each console's
   own library path, so they are declared in the profile like the shadPS4 list.
+
+## ES-DE emulators
+
+A game whose `<altemulator>` names an emulator its system does not offer starts with the default
+one, and ES-DE does not offer FinalBurn Neo for `genesis`, which Paprium needs (see
+[Mega Drive sets for FBNeo](/warpzone/development/design/inbox/#mega-drive-sets-for-fbneo)). A
+profile with `[esde_systems]` (`file`, `process`, `fbneo_core` and one `[esde_systems.add.<system>]`
+with `label` and `definition`) has `provision device` add it to ES-DE's custom system list, for a
+device that subscribes to `library`.
+
+- **Edit.** A system in the custom list hides the bundled one of the same name, so a list without
+  the system gets the whole `definition`: ES-DE's own entry with the command added last, which
+  keeps the default emulator. An emulator that ES-DE adds to that system later has to be added to
+  the profile too. A list that already has the system gets only the command, after its last one.
+  Every other byte is kept, and comments are not looked into (`esde_systems.add_command` is pure).
+- **No file.** It is never created, because EmuDeck installs its own list only where there is none.
+  A list that is not well-formed is left alone with a warning.
+- **Safety.** As for Cemu: only while none of `process` runs, with a backup in the settings state
+  folder (`backups/es-de`) and a write that is refused if the file changed meanwhile. EmuDeck
+  replaces the file when it resets ES-DE, so `provision device` has to run again after that.
+- **Doctor.** `ES-DE emulators` warns when the list is missing or lacks the command. With a game of
+  `inbox_fbneo_md.SETS` in the device's library, it also warns when the core at `fbneo_core` is
+  missing or does not contain the name of the game's firmware file, that is, when it is too old.
 
 ## Switch update and DLC folders
 

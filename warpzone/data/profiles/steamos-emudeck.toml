@@ -266,6 +266,38 @@ mlc = "{library}/roms/wiiu/mlc01"
 default_mlc = "~/.local/share/Cemu/mlc01"
 game_path = "{library}/roms/wiiu/roms"
 
+# Paprium (Mega Drive) runs only in FinalBurn Neo, which ES-DE does not offer for `genesis`.
+# `provision device` adds it to ES-DE's custom system list. A system there hides ES-DE's own, so
+# the definition is ES-DE's whole entry with that command added last: the default emulator
+# stays the first one. EmuDeck writes the file again when it resets ES-DE; provision then repeats.
+[esde_systems]
+file = "~/ES-DE/custom_systems/es_systems.xml"
+process = ["es-de", "ES-DE.AppImage"]
+fbneo_core = "~/.var/app/org.libretro.RetroArch/config/retroarch/cores/fbneo_libretro.so"
+
+[esde_systems.add.genesis]
+label = "FinalBurn Neo"
+definition = '''
+<system>
+  <name>genesis</name>
+  <fullname>Sega Genesis</fullname>
+  <path>%ROMPATH%/genesis</path>
+  <extension>.32x .32X .68k .68K .bin .BIN .bms .BMS .chd .CHD .cue .CUE .gen .GEN .gg .GG .iso .ISO .m3u .M3U .md .MD .mdx .MDX .sg .SG .sgd .SGD .smd .SMD .sms .SMS .7z .7Z .zip .ZIP</extension>
+  <command label="Genesis Plus GX">%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/genesis_plus_gx_libretro.so %ROM%</command>
+  <command label="Genesis Plus GX Wide">%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/genesis_plus_gx_wide_libretro.so %ROM%</command>
+  <command label="PicoDrive">%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/picodrive_libretro.so %ROM%</command>
+  <command label="BlastEm">%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/blastem_libretro.so %ROM%</command>
+  <command label="BlastEm (Standalone)">%EMULATOR_BLASTEM% -m gen %ROM%</command>
+  <command label="ClownMDEmu">%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/clownmdemu_libretro.so %ROM%</command>
+  <command label="Mednafen (Standalone)">%EMULATOR_MEDNAFEN% -force_module md %ROM%</command>
+  <command label="ares (Standalone)">%EMULATOR_ARES% --fullscreen --system "Mega Drive" %ROM%</command>
+  <command label="jgenesis (Standalone)">%EMULATOR_JGENESIS% --file-path %ROM%</command>
+  <command label="FinalBurn Neo">%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/fbneo_libretro.so %ROM%</command>
+  <platform>genesis</platform>
+  <theme>genesis</theme>
+</system>
+'''
+
 # Eden and Ryujinx load the updates and DLC they find, below a folder of their own list,
 # without installing them. `warpzone inbox` files them in `library/extras/switch/updates` and
 # `dlc`, and `provision device` adds `extras/switch` (both scan its subfolders) to Eden's
