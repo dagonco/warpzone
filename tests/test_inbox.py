@@ -1406,6 +1406,14 @@ class UnverifiedTests(Base):
         self.assertIn("not a .nes", self.reason("wrong.gba"))
         self.assertTrue((self.inbox / "_unverified" / "nes").is_dir())
 
+    def test_a_bin_without_a_mega_drive_header_is_not_a_genesis_rom(self) -> None:
+        self.drop_in("genesis", "firmware.bin", b"some chip firmware " * 50)
+        self.drop_in("genesis", "Mine.bin", b"\x00" * 0x100 + b"SEGA MEGA DRIVE " + b"rom" * 90)
+        self.assertEqual(self.go(tools=Tools()), 1)
+        self.assertEqual(self.library(), ["genesis/Mine.zip"])
+        self.assertEqual(self.review(), ["firmware.bin", "firmware.bin.reason.txt"])
+        self.assertIn("no Mega Drive header", self.reason("firmware.bin"))
+
     def test_an_unknown_system_folder_goes_to_review(self) -> None:
         self.drop_in("atari2600", "game.bin", b"some rom " * 50)
         self.drop_in("psx", "disc.bin", b"some disc " * 50)

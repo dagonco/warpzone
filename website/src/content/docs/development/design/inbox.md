@@ -373,8 +373,9 @@ verification.
   when its extension is not one the system accepts (`nes` `.nes`; `snes` `.sfc`, `.smc`; `n64`
   `.z64`, `.n64`, `.v64`; `gb` `.gb`; `gbc` `.gbc`, `.gb`; `gba` `.gba`; `genesis` `.md`,
   `.gen`, `.smd`, `.bin`; `mastersystem` `.sms`; `gamegear` `.gg`), when it is empty, or, for
-  `nes`, when it does not start with the iNES magic `NES\x1a`. These are the only header
-  checks the code knows; the other systems are checked by extension alone. Sidecars (text,
+  `nes`, when it does not start with the iNES magic `NES\x1a`, or, for a `genesis` `.bin` (an
+  extension that can be anything), when it has no `SEGA` at 0x100 or 0x101. These are the only
+  header checks the code knows; the rest is checked by extension alone. Sidecars (text,
   images, ...) travel with the item and are ignored, as always.
 - **Filing.** A file that passes becomes a `Unit` with `unverified` set, whose match is
   built by `unverified_match`: a game with one rom that is the file itself (its size, CRC32
@@ -395,6 +396,25 @@ verification.
   `, not in any DAT (filed from _unverified)`.
 - **Catalog.** The catalog game gets the flag `unverified` in `flags` and no `dat` (see
   [The catalog index](/warpzone/development/design/library-ui/#the-catalog-index)).
+
+## Mega Drive sets for FBNeo
+
+Paprium's cartridge has a chip of its own. Of the cores in use only FinalBurn Neo emulates it, and
+it wants the rom and the chip's firmware in one zip called by its set name, `paprium.zip`, in a
+folder called `genesis`; any other core starts a small hidden game instead. The code is in
+`warpzone/inbox_fbneo_md.py`, a kind handler.
+
+- **Which items.** A zip, a folder or a loose file that holds the game rom of a set in `SETS`, known
+  by size and CRC32. The sets are data in the module (FBNeo's Mega Drive list is not needed). It is
+  asked first, so an item in `_unverified/genesis/` is not split into one game per file.
+- **Whole or nothing.** An item without the firmware, or with a file that is neither part of the set
+  nor a sidecar, goes to review with the reason. A 7z or rar is not looked into.
+- **Placing.** The files are zipped under FBNeo's member names, read back and placed as
+  `library/roms/genesis/<set>.zip`, never over a file: the same content is "already in the library",
+  anything else goes to review.
+- **Gamelist.** `<altemulator>FinalBurn Neo</altemulator>` is set for that game in
+  `frontend/es-de/gamelists/genesis/gamelist.xml`, as for [arcade sets](#arcade-sets), and its title
+  when the entry has none, because the file name has to stay.
 
 ## Switch games
 

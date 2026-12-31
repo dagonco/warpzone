@@ -31,6 +31,7 @@ from warpzone import (
     inbox_chd,
     inbox_console_iso,
     inbox_dolphin,
+    inbox_fbneo_md,
     inbox_lock,
     inbox_mame,
     inbox_n3ds,
@@ -97,6 +98,7 @@ COMPRESSED_GC = (".gcz",)  # .rvz and .wia are read by `inbox_dolphin`
 GCZ_MAGIC = 0xB10BC001
 # Files that travel with a dump but are not part of any DAT; never identified.
 INES_HEADER_BYTES = 16
+HEAD_BYTES = 0x110  # enough of a rom for `unverified_reason`
 A78_HEADER_BYTES = 128
 A78_MAGIC = b"ATARI7800"  # at offset 1 of an A78 header
 ZIP_DATE = (1996, 12, 24, 23, 32, 0)  # fixed, so the same game always zips to the same bytes
@@ -421,6 +423,7 @@ class Prepared:
 def kind_handlers() -> list[KindHandler]:
     """The registry: one line per handler."""
     return [
+        inbox_fbneo_md.HANDLER,  # before the arcade sets: its zips could look like one
         inbox_mame.HANDLER,
         inbox_switch.HANDLER,
         inbox_console_iso.HANDLER,
@@ -921,7 +924,7 @@ def _unverified_units(
     roms: list[FileInfo] = []
     for info in unmatched:
         with staged[info.path].path.open("rb") as f:
-            head = f.read(INES_HEADER_BYTES)
+            head = f.read(HEAD_BYTES)
         why = unverified_reason(system, info.path, head, info.size)
         if why:
             result.reasons.append(why)
