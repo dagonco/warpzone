@@ -82,6 +82,9 @@ media = "/roms/warpzone/media"
 metadata = "/roms/warpzone/es-de"
 gamelists = "{rompath}"
 refresh = "15min"
+# The hub picks FinalBurn Neo for Paprium, the only core here that runs it from the hub's zip.
+[artwork.emulators.genesis]
+"FinalBurn Neo" = { emulator = "retroarch", core = "fbneo" }
 
 # Paths in the library folder that the device never receives from the hub. EmulationStation
 # writes a gamelist.xml next to the ROMs of a system when it saves its metadata; it is

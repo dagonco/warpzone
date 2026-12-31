@@ -304,6 +304,8 @@ class Artwork:
     gamelists: str
     systems: str = "library"
     refresh: str | None = None
+    # By hub system: an emulator of ES-DE -> this frontend's (emulator, core) for that game.
+    emulators: dict[str, dict[str, tuple[str, str]]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -754,6 +756,10 @@ def _parse_play_state(
     return PlayState(refresh)
 
 
+# Names the frontend puts in a shell command.
+_CORE_RE = re.compile(r"[A-Za-z0-9_-]+")
+
+
 def _parse_artwork(
     raw: Any, paths: dict[str, str], has_es_systems: bool, err: Callable[[str], None]
 ) -> Artwork | None:
@@ -762,7 +768,7 @@ def _parse_artwork(
     if not isinstance(raw, dict):
         err("`artwork` must be a table")
         return None
-    known = {"format", "kinds", "systems", "media", "metadata", "gamelists", "refresh"}
+    known = {"format", "kinds", "systems", "media", "metadata", "gamelists", "refresh", "emulators"}
     problems = 0
     for extra in sorted(set(raw) - known):
         err(f"artwork.{extra}: unknown key")
@@ -799,6 +805,31 @@ def _parse_artwork(
     if refresh is not None and (not isinstance(refresh, str) or not _INTERVAL_RE.match(refresh)):
         err("artwork.refresh: must be an interval like 15min or 6h")
         problems += 1
+    emulators: dict[str, dict[str, tuple[str, str]]] = {}
+    tables = raw.get("emulators", {})
+    if not isinstance(tables, dict):
+        err("artwork.emulators: must be a table")
+        problems += 1
+        tables = {}
+    for system, names in tables.items():
+        if (
+            not _CORE_RE.fullmatch(system)
+            or not isinstance(names, dict)
+            or not names
+            or not all(
+                isinstance(v, dict)
+                and set(v) == {"emulator", "core"}
+                and all(isinstance(x, str) and _CORE_RE.fullmatch(x) for x in v.values())
+                for v in names.values()
+            )
+        ):
+            err(
+                f"artwork.emulators.{system}: must map ES-DE emulator names to `emulator` and "
+                "`core`, plain names of letters, digits, `_` and `-`"
+            )
+            problems += 1
+            continue
+        emulators[system] = {k: (v["emulator"], v["core"]) for k, v in names.items()}
     if "library" not in paths:
         err("artwork needs paths.library (the ROMs it decorates are there)")
         problems += 1
@@ -828,6 +859,7 @@ def _parse_artwork(
         folders["gamelists"],
         systems,
         refresh,
+        emulators,
     )
 
 

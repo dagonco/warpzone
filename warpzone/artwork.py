@@ -31,6 +31,10 @@ STATE_TAGS = {"favorite": "favorite", "playcount": "playcount", "lastplayed": "l
 ESDE_STATE_TAGS = {**STATE_TAGS, "playtime": "playtime"}
 
 
+# How both EmulationStations store the emulator and core chosen for one game.
+EMULATOR_TAGS = ("emulator", "core")
+
+
 class ArtworkError(WarpzoneError):
     pass
 
@@ -281,6 +285,7 @@ def build(
     rom_exists: Callable[[str], bool],
     media_path: Callable[[str, str], str | None],
     overlay: Mapping[str, Mapping[str, str]] | None = None,
+    emulators: Mapping[str, tuple[str, str]] | None = None,
 ) -> list[Entry]:
     """The frontend's entries for one system, in the hub's order, then the entries of `existing`
     the hub does not know, by path. See development/design/frontend-artwork.md, "Converter" and
@@ -290,7 +295,9 @@ def build(
     hub's system folder (the ES-DE gamelist's own); `media_path` returns an absolute path of
     a file that exists, or None. `overlay` holds, by hub-relative path, user fields merged from
     the other devices: they replace the saved ones (an empty value removes the field), and a
-    game it names that has no entry gets one when its ROM is here, after the rest.
+    game it names that has no entry gets one when its ROM is here, after the rest. `emulators`
+    turns an `<altemulator>` of the hub into this frontend's emulator and core, for a game that
+    has none chosen on the device.
     """
     extra = overlay or {}
 
@@ -319,6 +326,9 @@ def build(
                     fields[tag] = found
                     break
         old = saved.get(key)
+        chosen = (emulators or {}).get(entry.fields.get("altemulator", ""))
+        if chosen and not (old and any(old.fields.get(k) for k in EMULATOR_TAGS)):
+            fields.update(zip(EMULATOR_TAGS, chosen, strict=True))
         if old is not None:
             fields.update({k: old.fields[k] for k in fmt.user_fields if old.fields.get(k)})
         built.append(Entry(entry.tag, emitted, merged(rel, fields)))
@@ -398,6 +408,8 @@ class Layout:
     media: Path
     metadata: Path
     gamelists: Path
+    # By hub system: the hub's `<altemulator>` -> the device's emulator and core.
+    emulators: Mapping[str, Mapping[str, tuple[str, str]]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -511,6 +523,7 @@ def plan_gamelists(
                 rom_exists=rom_exists,
                 media_path=media_path,
                 overlay=mine,
+                emulators=layout.emulators.get(hub),
             )
             wanted = fmt.render(built).encode("utf-8")
             if before is None:
@@ -563,6 +576,7 @@ _ES_ORDER = (
     "favorite",
     "hidden",
     "kidgame",
+    *EMULATOR_TAGS,
 )
 
 
@@ -572,7 +586,7 @@ def _render_emulationstation(entries: Sequence[Entry]) -> str:
 
 # EmulationStation (RetroPie lineage, the one dArkOS ships). The source fields are the ones
 # ES-DE and this frontend both have, so ES-DE-only tags (`altemulator`, `label`, `playtime`)
-# are not copied.
+# are not copied (`Layout.emulators` translates the first).
 EMULATIONSTATION = Format(
     name="emulationstation",
     source_fields=(
@@ -585,7 +599,7 @@ EMULATIONSTATION = Format(
         "genre",
         "players",
     ),
-    user_fields=("favorite", "hidden", "kidgame", "playcount", "lastplayed"),
+    user_fields=("favorite", "hidden", "kidgame", "playcount", "lastplayed", *EMULATOR_TAGS),
     media_tags={
         "covers": "image",
         "3dboxes": "image",

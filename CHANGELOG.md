@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added
+
+- On an Anbernic with dArkOS, Paprium starts with FinalBurn Neo from the game list. Profiles take `[artwork.emulators.<system>]`, which turns the emulator the hub sets for a game into the frontend's own emulator and core.
+
+### Fixed
+
+- The emulator and core you choose for a game in EmulationStation (dArkOS, Knulli) are kept when warpzone writes the gamelist again.
+
 ## [0.4.0rc13] - 2026-12-31
 
 ### Added
