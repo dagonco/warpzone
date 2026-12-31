@@ -1,3 +1,3 @@
 """warpzone: one game library on a home server, delivered to every console."""
 
-__version__ = "0.4.0rc13"
+__version__ = "0.4.0rc14"
