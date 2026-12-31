@@ -86,6 +86,7 @@ warpzone/
   sfo.py             the key/value table of a PARAM.SFO (pure; PS3 discs and PS4 packages)
   inbox_switch.py    Switch games: identify with nsz, titledb names, decompress, place
   inbox_mame.py      arcade sets: MAME / FBNeo / 2003-Plus fit, emulator choice, gamelist backup and write
+  inbox_fbneo_md.py  Mega Drive games only FBNeo runs (Paprium): the rom and its chip's firmware in one zip, emulator and title in the gamelist
   inbox_console_iso.py  PS3, Xbox, Xbox 360 and Wii U images: identify by signature, place
   inbox_ps4.py       PS4 packages: extract with orbis-pkg-util, place a game, update or DLC
   inbox_vita.py      PS Vita game dumps: identify by param.sfo, place the folder and the .psvita file

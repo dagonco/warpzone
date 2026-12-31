@@ -2,9 +2,9 @@
 
 `inbox.py` runs the pipeline (DATs, conversion, filing) and registers the handlers
 (`inbox_mame.py`, `inbox_switch.py`, `inbox_console_iso.py`, `inbox_vita.py`,
-`inbox_n3ds.py`, `inbox_dolphin.py`, `inbox_ps4.py`, `inbox_vita_pkg.py`). The handlers
-import this module and never `inbox.py`, so the imports between the inbox modules form no
-cycle. This module imports no other inbox module.
+`inbox_n3ds.py`, `inbox_dolphin.py`, `inbox_ps4.py`, `inbox_vita_pkg.py`,
+`inbox_fbneo_md.py`). The handlers import this module and never `inbox.py`, so the imports
+between the inbox modules form no cycle. This module imports no other inbox module.
 
 The pure decisions here (`skip_name`, `downloading_names`, `unsafe_member`, `whitelist_line`,
 `unsupported_reason`, `unverified_reason`, `destination_verdict`, `vita3k_executable`,
@@ -70,6 +70,7 @@ UNVERIFIED_EXTENSIONS: dict[str, tuple[str, ...]] = {
     "gamegear": (".gg",),
 }
 INES_MAGIC = b"NES\x1a"
+MD_MAGIC = b"SEGA"  # at 0x100 of a Mega Drive rom, or one byte later
 _DATA_SHA1 = re.compile(r"^\s*Data SHA1:\s*([0-9a-f]{40})\s*$", re.IGNORECASE | re.MULTILINE)
 _SHA1 = re.compile(r"^\s*SHA1:\s*([0-9a-f]{40})\s*$", re.IGNORECASE | re.MULTILINE)
 
@@ -172,8 +173,9 @@ def unsupported_reason(rels: Sequence[str]) -> str | None:
 def unverified_reason(system: str, name: str, head: bytes, size: int) -> str | None:
     """Why a file dropped in `_unverified/<system>/` cannot be filed as a rom of that system,
     or None when it looks like one: the system is a cartridge system `inbox` stores, the
-    extension is one the system accepts, the file is not empty and, for `nes`, it starts with
-    the iNES magic. `head` is the start of the file."""
+    extension is one the system accepts, the file is not empty, for `nes` it starts with the
+    iNES magic and a `genesis` `.bin` (which can be anything) has the console's header. `head`
+    is the start of the file, 0x110 bytes or more."""
     base = re.split(r"[\\/]", name)[-1]
     extensions = UNVERIFIED_EXTENSIONS.get(system)
     if extensions is None:
@@ -187,6 +189,8 @@ def unverified_reason(system: str, name: str, head: bytes, size: int) -> str | N
         return f"{base}: empty file"
     if system == "nes" and not head.startswith(INES_MAGIC):
         return f"{base}: no iNES header (NES\\x1a), so not a nes rom"
+    if system == "genesis" and base.lower().endswith(".bin") and MD_MAGIC not in head[0x100:0x105]:
+        return f"{base}: no Mega Drive header (SEGA at 0x100), so maybe not a genesis rom"
     return None
 
 
