@@ -715,6 +715,7 @@ def _check_artwork(ctx: Context, device: SettingsDevice, library: str) -> list[R
         Path(expand_home(art.media, p.home)),
         Path(expand_home(art.metadata, p.home)),
         Path(expand_home(art.gamelists, p.home)),
+        art.emulators,
     )
     plan: artwork.GamelistPlan | None = None
     error: str | None = None

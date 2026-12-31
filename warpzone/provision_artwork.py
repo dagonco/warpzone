@@ -34,6 +34,7 @@ def artwork_layout(profile: Profile, home: Path) -> artwork.Layout | None:
         Path(expand_home(art.media, home)),
         Path(expand_home(art.metadata, home)),
         Path(expand_home(art.gamelists, home)),
+        art.emulators,
     )
 
 

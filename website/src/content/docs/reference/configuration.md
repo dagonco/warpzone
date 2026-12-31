@@ -325,6 +325,7 @@ Scraped artwork and metadata for a frontend that is not ES-DE. The hub's media a
 | `metadata` | string | none (required) | Folder for the ES-DE metadata, with the same restrictions. |
 | `gamelists` | string | none (required) | Where the converter writes the frontend's gamelists (`{rompath}` for next to the ROMs). |
 | `refresh` | string | none | An interval `<n>min` or `<n>h` (for example `15min`, `6h`; `n` at least 1). With it, `provision device` installs a user timer that runs `warpzone frontend refresh` that often. |
+| `emulators.<system>` | table | none | By hub system, an ES-DE emulator name mapped to `{ emulator = "...", core = "..." }` (letters, digits, `_` and `-`): what a game with that `<altemulator>` on the hub starts with here, unless the player chose another on the device. |
 
 ### `[play_state]`
 

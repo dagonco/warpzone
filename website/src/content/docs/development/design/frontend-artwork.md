@@ -45,7 +45,7 @@ game is not on the device (a single ROM of a big system whitelists the whole sys
 the ROM check below keeps them out of the gamelist, not off the card.
 
 **Converter.** `artwork.Format` is a frontend's gamelist shape: the fields it keeps from ES-DE
-(`source_fields`; ES-DE-only tags such as `altemulator` are not copied), the fields the
+(`source_fields`; ES-DE-only tags such as `altemulator` are not copied, see **Emulator of a game**), the fields the
 frontend writes itself (`user_fields`), a map from hub media kind to the tag that holds the
 path, and a `render` function. A new frontend with another file shape is one more `Format` and
 one more name in `ARTWORK_FORMATS`; planning, writing, the timer and the doctor do not change.
@@ -68,6 +68,15 @@ one more name in `ARTWORK_FORMATS`; planning, writing, the timer and the doctor 
   cover there is no `<image>`.
 - Text is XML-escaped and characters XML 1.0 cannot hold are dropped. Entries keep the hub's
   order; the file layout is fixed, so the same input gives the same bytes.
+
+**Emulator of a game.** EmulationStation keeps the emulator and core chosen for one game in
+`<emulator>` and `<core>`, and starts the game with them whether or not its system list offers
+them. They are user fields, so what the player picks on the device survives a rebuild.
+`[artwork.emulators.<hub system>]` maps an ES-DE emulator name to such a pair: a game whose hub
+entry has that `<altemulator>`, and with neither tag set on the device, gets the pair. Once written
+it is the device's own, so taking the `<altemulator>` off the hub does not take it back. The map is
+per system on purpose, since the same ES-DE name can be a worse choice elsewhere: `darkos` maps
+only FinalBurn Neo for `genesis` (Paprium), and arcade games keep the device's default.
 
 **System names.** The gamelist goes under the frontend's *system name*, and the name is not
 always the ROM folder: dArkOS's `ppsspp` reads `psp`, `mame2010` reads `mame`, `jaguar` reads

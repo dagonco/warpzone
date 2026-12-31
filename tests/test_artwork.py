@@ -9,7 +9,7 @@ from unittest import mock
 from xml.etree import ElementTree as ET
 
 from support import config_data, make_config
-from warpzone import artwork, ignores
+from warpzone import artwork, ignores, inbox_mame
 from warpzone.config import parse_config
 from warpzone.model import ModelError, device_specs, hub_specs
 from warpzone.profiles import ARTWORK_FORMATS, ProfileError, load_profile, parse_profile
@@ -62,6 +62,12 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(art.systems, "library")
         self.assertEqual(art.gamelists, artwork.ROMPATH)
         self.assertNotIn("media", PROFILE.paths)  # the artwork folders are not paths.*
+
+    def test_the_anbernic_starts_paprium_with_fbneo(self) -> None:
+        self.assertEqual(
+            PROFILE.artwork.emulators,
+            {"genesis": {inbox_mame.EMU_FBNEO: ("retroarch", "fbneo")}},
+        )
 
     def test_the_steam_profile_has_none(self) -> None:
         self.assertIsNone(DECK.artwork)
@@ -116,6 +122,23 @@ class ParseTests(unittest.TestCase):
         ):
             with self.subTest(word=word, bad=bad), self.assertRaisesRegex(ProfileError, word):
                 self.parse(bad)
+
+    def test_the_emulator_table_is_checked(self) -> None:
+        core = {"emulator": "retroarch", "core": "fbneo"}
+        good = self.parse({**GOOD, "emulators": {"genesis": {"FinalBurn Neo": core}}})
+        self.assertEqual(
+            good.artwork.emulators, {"genesis": {"FinalBurn Neo": ("retroarch", "fbneo")}}
+        )
+        for bad in (
+            [],
+            {"../x": {"A": core}},
+            {"genesis": {}},
+            {"genesis": {"A": "fbneo"}},
+            {"genesis": {"A": {"core": "fbneo"}}},
+            {"genesis": {"A": {**core, "core": "a;b"}}},
+        ):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ProfileError, "artwork.emulators"):
+                self.parse({**GOOD, "emulators": bad})
 
     def test_refresh_is_a_systemd_interval(self) -> None:
         self.assertEqual(self.parse({**GOOD, "refresh": "15min"}).artwork.refresh, "15min")
@@ -368,7 +391,17 @@ class HostileGamelistTests(unittest.TestCase):
 class BuildTests(unittest.TestCase):
     FMT = artwork.FORMATS["emulationstation"]
 
-    def build(self, source, existing="", *, base="", roms=None, media=None, kinds=("covers",)):
+    def build(
+        self,
+        source,
+        existing="",
+        *,
+        base="",
+        roms=None,
+        media=None,
+        kinds=("covers",),
+        **kw,
+    ):
         roms = set(roms if roms is not None else [])
         media = dict(media or {})
         built = artwork.build(
@@ -379,6 +412,7 @@ class BuildTests(unittest.TestCase):
             base=base,
             rom_exists=lambda rel: rel in roms,
             media_path=lambda kind, rel: media.get((kind, rel)),
+            **kw,
         )
         return built
 
@@ -392,6 +426,27 @@ class BuildTests(unittest.TestCase):
             entry.fields,
             {"name": "A", "desc": "d", "rating": "0.8", "image": "/m/gba/covers/A.png"},
         )  # altemulator is ES-DE's, not this frontend's
+
+    def test_a_core_the_player_chose_on_the_device_survives_a_rebuild(self) -> None:
+        old = source_xml(("./A.zip", "A", ("emulator", "retroarch32"), ("core", "mine")))
+        (entry,) = self.build(source_xml(("./A.zip", "A")), old, roms={"A.zip"})
+        self.assertEqual(entry.fields["emulator"], "retroarch32")
+        self.assertEqual(entry.fields["core"], "mine")
+
+    def test_the_hubs_emulator_is_translated_only_when_the_profile_names_it(self) -> None:
+        src = source_xml(("./A.zip", "A", ("altemulator", "FinalBurn Neo")))
+        cores = {"FinalBurn Neo": ("retroarch", "fbneo")}
+        (entry,) = self.build(src, roms={"A.zip"}, emulators=cores)
+        self.assertEqual(entry.fields, {"name": "A", "emulator": "retroarch", "core": "fbneo"})
+        (entry,) = self.build(src, roms={"A.zip"}, emulators={"Other": ("retroarch", "x")})
+        self.assertEqual(entry.fields, {"name": "A"})
+
+    def test_the_players_choice_wins_whole_over_the_hubs(self) -> None:
+        src = source_xml(("./A.zip", "A", ("altemulator", "FinalBurn Neo")))
+        old = source_xml(("./A.zip", "A", ("emulator", "mednafen")))
+        cores = {"FinalBurn Neo": ("retroarch", "fbneo")}
+        (entry,) = self.build(src, old, roms={"A.zip"}, emulators=cores)
+        self.assertEqual(entry.fields, {"name": "A", "emulator": "mednafen"})
 
     def test_a_rom_that_is_not_on_the_device_is_skipped(self) -> None:
         src = source_xml(("./A.zip", "A"), ("./B.zip", "B"))
